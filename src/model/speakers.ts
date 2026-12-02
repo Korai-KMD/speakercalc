@@ -26,6 +26,11 @@ export interface PlacedSpeaker {
    * speaker's delay is kept in time with that main automatically.
    */
   linkedMainId: string | null
+  /**
+   * True when the speaker is switched off. It stays in the room with its
+   * settings, but no calculation counts it until it is unmuted.
+   */
+  muted: boolean
   /** Metres across the room. */
   x: number
   /** Metres along the room. */
@@ -63,8 +68,14 @@ export function createSpeaker(
     powerW: model.powerContinuousW,
     delayMs: 0,
     linkedMainId: null,
+    muted: false,
     ...position,
   }
+}
+
+/** The speakers that are making sound (not muted). Every calculation uses these. */
+export function audibleSpeakers(speakers: readonly PlacedSpeaker[]): PlacedSpeaker[] {
+  return speakers.filter((s) => !s.muted)
 }
 
 /** Switch a speaker to another model. Power is lowered if the new model can't take it. */

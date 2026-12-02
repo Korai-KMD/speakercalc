@@ -15,6 +15,7 @@ const speaker: PlacedSpeaker = {
   powerW: 100,
   delayMs: 0,
   linkedMainId: null,
+  muted: false,
   x: 10,
   y: 0,
 }

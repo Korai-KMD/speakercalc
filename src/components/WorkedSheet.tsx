@@ -106,7 +106,10 @@ export function WorkedSheet({ room, speakers, listeners, objects, models, temper
                 return (
                   <tr key={s.id}>
                     <td>{s.label}</td>
-                    <td>{s.role === 'main' ? 'Main' : 'Delay'}</td>
+                    <td>
+                      {s.role === 'main' ? 'Main' : 'Delay'}
+                      {s.muted ? ' (muted, not counted)' : ''}
+                    </td>
                     <td>{model ? `${model.manufacturer} ${model.model}` : 'Unknown'}</td>
                     <td>{model ? `${model.sensitivityDb} dB` : '—'}</td>
                     <td>{Math.round(s.powerW)} W</td>

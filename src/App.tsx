@@ -39,6 +39,7 @@ import { createListener, levelsAtListener, type Listener } from './model/listene
 import { createObject, keepObjectInside, type RoomObject } from './model/objects'
 import { DEFAULT_HEADROOM_DB, DEFAULT_TARGET_DB, powerNeeds } from './model/power'
 import {
+  audibleSpeakers,
   changeModel,
   createSpeaker,
   keepInsideRoom,
@@ -128,20 +129,22 @@ function App() {
   const selectedObject =
     selection?.kind === 'object' ? (objects.find((o) => o.id === selection.id) ?? null) : null
   const activeListener = listeners.find((l) => l.id === activeListenerId) ?? null
-  const levels = activeListener ? levelsAtListener(activeListener, speakers, models) : null
+  // Muted speakers are switched off: every calculation below uses only the audible ones.
+  const audible = useMemo(() => audibleSpeakers(speakers), [speakers])
+  const levels = activeListener ? levelsAtListener(activeListener, audible, models) : null
   const delays = activeListener
-    ? delaysAtListener(activeListener, speakers, temperatureC, offsetMs)
+    ? delaysAtListener(activeListener, audible, temperatureC, offsetMs)
     : null
   const levelMap = useMemo(
-    () => (showLevelMap ? buildLevelMap(room, speakers, models) : null),
-    [showLevelMap, room, speakers, models],
+    () => (showLevelMap ? buildLevelMap(room, audible, models) : null),
+    [showLevelMap, room, audible, models],
   )
   const speedMps = speedOfSound(temperatureC)
-  const emit = emitTimes(speakers, wavesUseDelays)
+  const emit = emitTimes(audible, wavesUseDelays)
   const listenerArrivals = activeListener
-    ? arrivals(activeListener, speakers, models, emit, speedMps)
+    ? arrivals(activeListener, audible, models, emit, speedMps)
     : []
-  const powerRows = powerNeeds(speakers, listeners, models, targetDb, headroomDb)
+  const powerRows = powerNeeds(audible, listeners, models, targetDb, headroomDb)
   const suggestion = activeListener ? suggestionFromRoom(levels, delays, activeListener.label) : null
 
   /**
@@ -251,10 +254,16 @@ function App() {
   /** Link a delay speaker to the nearest main speaker, which sets its delay and keeps it in time. */
   function autoAlign(id: string) {
     const speaker = speakers.find((s) => s.id === id)
-    const main = speaker && nearestMainTo(speaker, speakers)
+    const main = speaker && nearestMainTo(speaker, audible)
     if (!speaker || speaker.role !== 'delay' || !main) return
     updateSpeaker(id, { linkedMainId: main.id }, `link:${id}`)
     select({ kind: 'speaker', id })
+  }
+
+  /** Switch a speaker off or back on. It keeps all its settings either way. */
+  function toggleMute(id: string) {
+    // No group: every mute or unmute is its own undo step.
+    setSpeakers(null, (list) => list.map((s) => (s.id === id ? { ...s, muted: !s.muted } : s)))
   }
 
   function setDelaysForListener() {
@@ -322,6 +331,11 @@ function App() {
       if (e.key === 'Delete' || e.key === 'Backspace') {
         e.preventDefault()
         deleteItem(selection)
+        return
+      }
+      if (key === 'm' && !mod && selection.kind === 'speaker') {
+        e.preventDefault()
+        toggleMute(selection.id)
         return
       }
       const step = e.shiftKey ? NUDGE_BIG_M : NUDGE_M
@@ -462,7 +476,7 @@ function App() {
                     ? linkInfo(selectedSpeaker, speakers, temperatureC, offsetMs)
                     : null
                 }
-                autoAlignTo={selectedSpeaker ? nearestMainTo(selectedSpeaker, speakers) : null}
+                autoAlignTo={selectedSpeaker ? nearestMainTo(selectedSpeaker, audible) : null}
                 speedMps={speedMps}
                 offsetMs={offsetMs}
                 onLink={(mainId) =>
@@ -470,6 +484,7 @@ function App() {
                   updateSpeaker(selectedSpeaker.id, { linkedMainId: mainId }, `link:${selectedSpeaker.id}`)
                 }
                 onAutoAlign={() => selectedSpeaker && autoAlign(selectedSpeaker.id)}
+                onToggleMute={() => selectedSpeaker && toggleMute(selectedSpeaker.id)}
               />
             )}
           </aside>
@@ -521,7 +536,7 @@ function App() {
                   showWaves ? (
                     <WavesLayer
                       room={room}
-                      speakers={speakers}
+                      speakers={audible}
                       listeners={listeners}
                       models={models}
                       emit={emit}

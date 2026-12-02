@@ -9,7 +9,7 @@ import { delaysAtListener } from './delays'
 import { levelsAtListener, type Listener } from './listeners'
 import type { SpeakerModel } from './library'
 import { powerNeeds } from './power'
-import type { PlacedSpeaker } from './speakers'
+import { audibleSpeakers, type PlacedSpeaker } from './speakers'
 
 /** One answer with its working. */
 export interface Working {
@@ -60,7 +60,9 @@ function distanceStep(a: Point, b: Point, d: number): string {
 }
 
 export function buildWorkedSheet(input: SheetInput): WorkedSheet {
-  const { speakers, listeners, models, temperatureC, offsetMs, targetDb, headroomDb } = input
+  const { listeners, models, temperatureC, offsetMs, targetDb, headroomDb } = input
+  // Muted speakers are switched off, so the workings leave them out.
+  const speakers = audibleSpeakers(input.speakers)
 
   const speedMps = speedOfSound(temperatureC)
   const speed: Working = {

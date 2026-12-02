@@ -19,6 +19,7 @@ const speakerAt = (
   powerW: 100,
   delayMs: 0,
   linkedMainId,
+  muted: false,
   x,
   y,
 })

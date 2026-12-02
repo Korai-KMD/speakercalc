@@ -95,6 +95,12 @@ Use only these formulas. Do not substitute others.
   Delay checks for a linked speaker use its linked main instead of the
   nearest. "Auto-align delay" (or double-clicking a delay speaker) links it
   to the nearest main speaker.
+- **Muted speakers:** a speaker can be muted (`muted`, starts false). It
+  stays in the room with its settings, but every calculation (levels, level
+  map, delays, waves, power check, listening test, worked sheet) leaves it
+  out, exactly as if it were deleted. A muted main can't be the nearest main;
+  a delay speaker linked to a muted main is checked against the nearest main
+  that is on.
 - **Amplifier power:** `powerW = 10^((targetSpl + headroom − sensitivity + 20·log10(distanceM)) / 10)`.
   Default headroom is **6 dB** (4× the power), shown separately on the sheet.
   **Power check:** each listener is covered by their nearest speaker; a

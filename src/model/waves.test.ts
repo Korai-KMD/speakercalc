@@ -17,6 +17,7 @@ const speakerAt = (label: string, role: SpeakerRole, x: number, y: number): Plac
   powerW: 100,
   delayMs: 0,
   linkedMainId: null,
+  muted: false,
   x,
   y,
 })

@@ -75,7 +75,7 @@ export function delaysAtListener(
       mainDistanceM: null,
       speedMps,
       rows: [],
-      problem: 'Add a main speaker. Delay times are measured from the main speakers.',
+      problem: 'Add a main speaker (or unmute one). Delay times are measured from the main speakers.',
     }
   }
 

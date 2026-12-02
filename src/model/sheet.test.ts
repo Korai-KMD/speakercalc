@@ -15,6 +15,7 @@ const speakerAt = (label: string, role: SpeakerRole, x: number, y: number): Plac
   powerW: 100,
   delayMs: 0,
   linkedMainId: null,
+  muted: false,
   x,
   y,
 })
@@ -147,5 +148,26 @@ describe('buildWorkedSheet', () => {
     const delay = sheet.listeners[0].delays[0]
     expect(delay.steps.join('\n')).toContain('Set on D1: 0.0 ms')
     expect(delay.warning).toContain('needs 58.7 ms')
+  })
+})
+
+describe('muted speakers on the worked sheet', () => {
+  it('gives the same workings as if the muted speaker were not there', () => {
+    const input = {
+      listeners: [listener],
+      models,
+      temperatureC: 20,
+      offsetMs: 15,
+      targetDb: 95,
+      headroomDb: 6,
+    }
+    const main = speakerAt('S1', 'main', 10, 12)
+    const delay = speakerAt('S2', 'delay', 10, 16)
+    const muted = buildWorkedSheet({
+      ...input,
+      speakers: [main, { ...speakerAt('S3', 'main', 4, 18), muted: true }, { ...delay, muted: true }],
+    })
+    const without = buildWorkedSheet({ ...input, speakers: [main] })
+    expect(muted).toEqual(without)
   })
 })

@@ -1,4 +1,4 @@
-import { Link2, MousePointerClick, Trash2, Wand2 } from 'lucide-react'
+import { Link2, MousePointerClick, Trash2, Volume2, VolumeX, Wand2 } from 'lucide-react'
 import { useId } from 'react'
 import type { Room } from '../acoustics/geometry'
 import type { SpeakerModel } from '../model/library'
@@ -23,6 +23,8 @@ interface Props {
   offsetMs: number
   onLink: (mainId: string | null) => void
   onAutoAlign: () => void
+  /** Switch the speaker off or back on. */
+  onToggleMute: () => void
 }
 
 /** Settings for the selected speaker. */
@@ -40,6 +42,7 @@ export function SpeakerPanel({
   offsetMs,
   onLink,
   onAutoAlign,
+  onToggleMute,
 }: Props) {
   const linkId = useId()
   if (!speaker) {
@@ -59,6 +62,29 @@ export function SpeakerPanel({
   return (
     <section className="panel">
       <h2>Selected: {speaker.label}</h2>
+      <button
+        type="button"
+        className="button mute-button"
+        aria-pressed={speaker.muted}
+        onClick={onToggleMute}
+        title="Mute or unmute (M)"
+      >
+        {speaker.muted ? (
+          <>
+            <VolumeX size={16} aria-hidden="true" /> Muted: click to unmute
+          </>
+        ) : (
+          <>
+            <Volume2 size={16} aria-hidden="true" /> Mute {speaker.label}
+          </>
+        )}
+      </button>
+      {speaker.muted && (
+        <p className="hint">
+          {speaker.label} is switched off. It keeps its settings, but levels, delays, waves, the
+          power check and the worked sheet leave it out until you unmute it.
+        </p>
+      )}
       <div className="field">
         <label htmlFor="speaker-model">Model</label>
         <select
@@ -180,7 +206,7 @@ export function SpeakerPanel({
         <Trash2 size={16} aria-hidden="true" /> Delete {speaker.label}
       </button>
       <p className="hint">
-        Keys: Delete removes it. Arrow keys move it 0.1 m (hold Shift for 1 m). Ctrl+Z undoes.
+        Keys: M mutes or unmutes it. Delete removes it. Arrow keys move it 0.1 m (hold Shift for 1 m). Ctrl+Z undoes.
       </p>
     </section>
   )

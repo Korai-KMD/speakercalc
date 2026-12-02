@@ -217,10 +217,11 @@ export function RoomView({
           Grid: {gridStepM} m
         </text>
 
-        {/* Lines from the active listener to every speaker, with the distance. */}
+        {/* Lines from the active listener to every speaker that is on, with the distance. */}
         {activeListener && (
           <g className="sight-lines">
             {speakers.map((s) => {
+              if (s.muted) return null
               const dM = distance(activeListener, s)
               const midX = (s.x + activeListener.x) / 2
               const midY = toSvgY((s.y + activeListener.y) / 2)
@@ -270,14 +271,14 @@ export function RoomView({
           return (
             <g
               key={s.id}
-              className={`speaker speaker-${s.role}${selected ? ' is-selected' : ''}`}
+              className={`speaker speaker-${s.role}${selected ? ' is-selected' : ''}${s.muted ? ' is-muted' : ''}`}
               transform={`translate(${s.x} ${toSvgY(s.y)})`}
               {...dragHandlers('speaker', s.id, s)}
               onDoubleClick={
                 s.role === 'delay' && onAutoAlign ? () => onAutoAlign(s.id) : undefined
               }
             >
-              <title>{`${s.label} (${s.role}), ${s.x.toFixed(2)} m across, ${s.y.toFixed(2)} m along`}</title>
+              <title>{`${s.label} (${s.role}${s.muted ? ', muted' : ''}), ${s.x.toFixed(2)} m across, ${s.y.toFixed(2)} m along`}</title>
               {selected && (
                 <rect
                   className="item-selection"
@@ -298,13 +299,20 @@ export function RoomView({
                 height={size}
                 transform={s.role === 'delay' ? 'rotate(45)' : undefined}
               />
+              {/* Muted: a cross over the symbol, so it shows in black and white too. */}
+              {s.muted && (
+                <g className="muted-cross" strokeWidth={unit * 0.15}>
+                  <line x1={-size * 0.7} y1={-size * 0.7} x2={size * 0.7} y2={size * 0.7} />
+                  <line x1={-size * 0.7} y1={size * 0.7} x2={size * 0.7} y2={-size * 0.7} />
+                </g>
+              )}
               {/* Bigger invisible target so speakers are easy to grab. */}
               <circle className="hit-area" r={size * 1.2} />
               <text className="item-label" y={-size * 1.6} fontSize={unit * 0.9}>
                 {s.label}
               </text>
               <text className="item-detail" y={-size * 0.85} fontSize={unit * 0.6}>
-                {model?.model ?? 'Unknown model'}, {Math.round(s.powerW)} W
+                {s.muted ? 'Muted' : `${model?.model ?? 'Unknown model'}, ${Math.round(s.powerW)} W`}
               </text>
             </g>
           )

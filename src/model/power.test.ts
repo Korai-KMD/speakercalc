@@ -17,6 +17,7 @@ const speakerAt = (label: string, x: number, y: number, powerW = 100): PlacedSpe
   powerW,
   delayMs: 0,
   linkedMainId: null,
+  muted: false,
   x,
   y,
 })

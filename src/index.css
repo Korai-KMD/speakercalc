@@ -301,6 +301,21 @@ select:focus-visible {
   fill: var(--delay);
 }
 
+/* A muted speaker is switched off: faded, with a cross over it. */
+.speaker.is-muted .speaker-symbol {
+  opacity: 0.35;
+}
+
+.muted-cross {
+  stroke: var(--text);
+  stroke-linecap: round;
+}
+
+.mute-button[aria-pressed='true'] {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+
 .item-selection {
   fill: none;
   stroke: var(--accent);

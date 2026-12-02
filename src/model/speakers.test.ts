@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import example from '../../data/speakers.example.json'
 import type { SpeakerModel } from './library'
 import {
+  audibleSpeakers,
   changeModel,
   createSpeaker,
   keepInsideRoom,
@@ -20,6 +21,7 @@ const speaker = (label: string, x = 1, y = 1): PlacedSpeaker => ({
   powerW: 100,
   delayMs: 0,
   linkedMainId: null,
+  muted: false,
   x,
   y,
 })
@@ -45,6 +47,7 @@ describe('createSpeaker', () => {
       powerW: 60,
       delayMs: 0,
       linkedMainId: null,
+      muted: false,
       x: 10,
       y: 15,
     })
@@ -81,5 +84,18 @@ describe('changeModel', () => {
 
   it('lowers the power to the new model\'s maximum', () => {
     expect(changeModel(speaker('S1'), exC4)).toMatchObject({ modelId: exC4.id, powerW: 60 })
+  })
+})
+
+describe('audibleSpeakers', () => {
+  it('leaves out muted speakers and keeps the rest in order', () => {
+    const a = speaker('S1')
+    const b = { ...speaker('S2'), muted: true }
+    const c = speaker('S3')
+    expect(audibleSpeakers([a, b, c])).toEqual([a, c])
+  })
+
+  it('new speakers start unmuted', () => {
+    expect(createSpeaker([], 'main', ex12, room, 'id').muted).toBe(false)
   })
 })

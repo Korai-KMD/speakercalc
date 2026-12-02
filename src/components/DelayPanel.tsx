@@ -88,6 +88,12 @@ export function DelayPanel({
                 </strong>
                 <span className="result-medium">{r.delayMs.toFixed(1)} ms</span>
               </div>
+              {r.speaker.linkedMainId && !r.linked && (
+                <p className="hint">
+                  <AlertTriangle size={16} aria-hidden="true" /> Its linked main speaker is muted, so
+                  this is measured from {r.main.label}, the nearest main speaker that is on.
+                </p>
+              )}
               {r.behindMain ? (
                 <p className="result-problem" role="alert">
                   <AlertTriangle size={16} aria-hidden="true" />
