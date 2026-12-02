@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { distance } from './geometry'
+import { clampToRoom, distance } from './geometry'
 
 describe('distance', () => {
   it('is 5 m across a 3 m by 4 m right triangle', () => {
@@ -14,5 +14,18 @@ describe('distance', () => {
     const a = { x: 1, y: 1 }
     const b = { x: 6, y: 13 }
     expect(distance(a, b)).toBeCloseTo(distance(b, a), 6)
+  })
+})
+
+describe('clampToRoom', () => {
+  const room = { widthM: 20, lengthM: 30 }
+
+  it('leaves a point inside the room where it is', () => {
+    expect(clampToRoom({ x: 5, y: 12 }, room)).toEqual({ x: 5, y: 12 })
+  })
+
+  it('pulls a point past the walls back onto them', () => {
+    expect(clampToRoom({ x: -3, y: 31 }, room)).toEqual({ x: 0, y: 30 })
+    expect(clampToRoom({ x: 25, y: -1 }, room)).toEqual({ x: 20, y: 0 })
   })
 })

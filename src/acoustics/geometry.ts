@@ -13,6 +13,20 @@ export interface Point {
   y: number
 }
 
+/** A rectangular room, in metres. x runs across the width, y along the length. */
+export interface Room {
+  widthM: number
+  lengthM: number
+}
+
+/** The nearest point inside the room (walls included), in metres. */
+export function clampToRoom(p: Point, room: Room): Point {
+  return {
+    x: Math.min(Math.max(p.x, 0), room.widthM),
+    y: Math.min(Math.max(p.y, 0), room.lengthM),
+  }
+}
+
 /** Straight-line distance between two points, in metres. */
 export function distance(a: Point, b: Point): number {
   return Math.hypot(b.x - a.x, b.y - a.y)

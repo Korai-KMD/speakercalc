@@ -37,8 +37,9 @@ can check every answer.
 - Why: the maths can be tested against our hand calculations without a
   screen, a person can read each formula in one place, and changing the UI
   cannot quietly break the maths.
-- Screen components go in `src/components`. Speaker library files go in
-  `data/`.
+- Screen components go in `src/components`. App data and its pure helpers
+  (placed speakers, labels, keeping things inside the room) go in
+  `src/model`, with tests. Speaker library files go in `data/`.
 
 ## Units and conventions
 
