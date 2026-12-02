@@ -67,6 +67,7 @@ Use only these formulas. Do not substitute others.
   **15 ms**, adjustable by the user.
 - **Amplifier power:** `powerW = 10^((targetSpl + headroom − sensitivity + 20·log10(distanceM)) / 10)`.
   Default headroom is **6 dB** (4× the power), shown separately on the sheet.
+- **"Twice as loud"** means **+10 dB** (10× the power).
 - **Edge cases:** distance ≤ 0 or power ≤ 0 throws a `RangeError` with a
   clear message. The UI catches it and shows a readable message (e.g. "too
   close to speaker"). Never return `Infinity` or `NaN`.

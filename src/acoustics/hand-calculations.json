@@ -11,8 +11,8 @@
       "id": "speed-of-sound-20c",
       "what": "Speed of sound at 20 degrees, using the method chosen in CLAUDE.md",
       "inputs": { "temperatureC": 20 },
-      "expected": { "metresPerSecond": null },
-      "checkedBy": null
+      "expected": { "metresPerSecond": 343.4 },
+      "checkedBy": "Claude (not checked by a person)"
     },
     {
       "id": "worked-example",
@@ -25,57 +25,57 @@
       "id": "exercise-1",
       "what": "Level at a distance from one speaker",
       "inputs": { "sensitivityDb": 97, "powerW": 100, "distanceM": 8 },
-      "expected": { "splDb": null },
-      "checkedBy": null
+      "expected": { "splDb": 98.9 },
+      "checkedBy": "Claude (not checked by a person)"
     },
     {
       "id": "exercise-2",
       "what": "Level at double the distance of exercise 1",
       "inputs": { "sensitivityDb": 97, "powerW": 100, "distanceM": 16 },
-      "expected": { "splDb": null },
-      "checkedBy": null
+      "expected": { "splDb": 92.9 },
+      "checkedBy": "Claude (not checked by a person)"
     },
     {
       "id": "exercise-3a",
       "what": "Two equal levels combined",
       "inputs": { "levelsDb": [95, 95] },
-      "expected": { "totalDb": null },
-      "checkedBy": null
+      "expected": { "totalDb": 98.0 },
+      "checkedBy": "Claude (not checked by a person)"
     },
     {
       "id": "exercise-3b",
       "what": "A level combined with one 10 dB quieter",
       "inputs": { "levelsDb": [95, 85] },
-      "expected": { "totalDb": null },
-      "checkedBy": null
+      "expected": { "totalDb": 95.4 },
+      "checkedBy": "Claude (not checked by a person)"
     },
     {
       "id": "exercise-4",
       "what": "Delay time at 20 degrees",
       "inputs": { "mainDistanceM": 20, "delayDistanceM": 5, "temperatureC": 20, "offsetMs": 15 },
-      "expected": { "delayMs": null },
-      "checkedBy": null
+      "expected": { "delayMs": 58.7 },
+      "checkedBy": "Claude (not checked by a person)"
     },
     {
       "id": "exercise-5",
       "what": "Delay time at 35 degrees",
       "inputs": { "mainDistanceM": 20, "delayDistanceM": 5, "temperatureC": 35, "offsetMs": 15 },
-      "expected": { "delayMs": null },
-      "checkedBy": null
+      "expected": { "delayMs": 57.6 },
+      "checkedBy": "Claude (not checked by a person)"
     },
     {
       "id": "exercise-6",
       "what": "Power to sound twice as loud, starting from 100 W (decide 9 or 10 dB in CLAUDE.md)",
       "inputs": { "startPowerW": 100 },
-      "expected": { "increaseDb": null, "powerW": null },
-      "checkedBy": null
+      "expected": { "increaseDb": 10, "powerW": 1000 },
+      "checkedBy": "Claude (not checked by a person)"
     },
     {
       "id": "exercise-7",
       "what": "Level at 1 m at full continuous power (EX-12)",
       "inputs": { "sensitivityDb": 97, "powerW": 300, "distanceM": 1 },
-      "expected": { "splDb": null },
-      "checkedBy": null
+      "expected": { "splDb": 121.8 },
+      "checkedBy": "Claude (not checked by a person)"
     }
   ]
 }
