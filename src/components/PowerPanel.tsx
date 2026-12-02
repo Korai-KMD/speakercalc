@@ -54,7 +54,7 @@ export function PowerPanel({
 
       {rows.length === 0 && <p className="hint">Add speakers to check their power.</p>}
       {rows.length > 0 && !hasListeners && (
-        <p className="hint">Add listeners: power is worked out for the places people stand.</p>
+        <p className="hint">Add people: power is worked out for where people are.</p>
       )}
 
       {hasListeners &&
@@ -98,7 +98,7 @@ export function PowerPanel({
               </p>
             )}
             {r.status === 'no-listeners' && (
-              <p className="hint">No listener is nearest to this speaker.</p>
+              <p className="hint">No person is nearest to this speaker.</p>
             )}
             {r.status === 'problem' && (
               <p className="result-problem" role="alert">

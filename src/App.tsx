@@ -1,4 +1,5 @@
 import {
+  Armchair,
   Box,
   Headphones,
   Layers,
@@ -19,6 +20,7 @@ import { clampToRoom, type Point, type Room } from './acoustics/geometry'
 import { DelayPanel } from './components/DelayPanel'
 import { LibraryPanel } from './components/LibraryPanel'
 import { ListenerPanel } from './components/ListenerPanel'
+import { SeatsPanel } from './components/SeatsPanel'
 import { ListeningTest } from './components/ListeningTest'
 import { ObjectPanel } from './components/ObjectPanel'
 import { PowerPanel } from './components/PowerPanel'
@@ -43,6 +45,15 @@ import {
   type Listener,
 } from './model/listeners'
 import { createObject, keepObjectInside, type RoomObject } from './model/objects'
+import {
+  createSeatBlock,
+  keepSeatsInside,
+  SEAT_EAR_HEIGHT_M,
+  seatLevels,
+  seatNear,
+  type SeatBlock,
+  type SeatLevel,
+} from './model/seats'
 import { DEFAULT_HEADROOM_DB, DEFAULT_TARGET_DB, powerNeeds } from './model/power'
 import {
   audibleSpeakers,
@@ -86,6 +97,8 @@ interface Plan {
   speakers: PlacedSpeaker[]
   listeners: Listener[]
   objects: RoomObject[]
+  /** Blocks of chairs. */
+  seats: SeatBlock[]
 }
 
 const START_PLAN: Plan = {
@@ -98,6 +111,7 @@ const START_PLAN: Plan = {
   speakers: [],
   listeners: [],
   objects: [],
+  seats: [],
 }
 
 /** After any change, linked delay speakers get their delay recalculated (and broken links removed). */
@@ -121,8 +135,18 @@ function isTyping(e: KeyboardEvent): boolean {
 function App() {
   const [history, setHistory] = useState(() => startHistory(START_PLAN))
   const plan = history.present
-  const { room, temperatureC, offsetMs, targetDb, headroomDb, mapEarHeightM, speakers, listeners, objects } =
-    plan
+  const {
+    room,
+    temperatureC,
+    offsetMs,
+    targetDb,
+    headroomDb,
+    mapEarHeightM,
+    speakers,
+    listeners,
+    objects,
+    seats,
+  } = plan
   const [models, setModels] = useState<SpeakerModel[]>(startingLibrary)
   const [chosenModelId, setChosenModelId] = useState(() => models[0].id)
   const [importMessage, setImportMessage] = useState<ImportMessage>(null)
@@ -144,10 +168,21 @@ function App() {
     selection?.kind === 'listener' ? (listeners.find((l) => l.id === selection.id) ?? null) : null
   const selectedObject =
     selection?.kind === 'object' ? (objects.find((o) => o.id === selection.id) ?? null) : null
+  const selectedSeats =
+    selection?.kind === 'seats' ? (seats.find((b) => b.id === selection.id) ?? null) : null
   const activeListener = listeners.find((l) => l.id === activeListenerId) ?? null
   // Muted speakers are switched off: every calculation below uses only the audible ones.
   const audible = useMemo(() => audibleSpeakers(speakers), [speakers])
   const levels = activeListener ? levelsAtListener(activeListener, audible, models) : null
+  // What every person hears, and the level at every seat, for the labels and chair colours.
+  const personLevels = useMemo(
+    () => new Map(listeners.map((l) => [l.id, levelsAtListener(l, audible, models).totalDb])),
+    [listeners, audible, models],
+  )
+  const seatLevelsByBlock = useMemo(
+    () => new Map<string, SeatLevel[]>(seats.map((b) => [b.id, seatLevels(b, audible, models)])),
+    [seats, audible, models],
+  )
   const delays = activeListener
     ? delaysAtListener(activeListener, audible, temperatureC, offsetMs)
     : null
@@ -192,6 +227,8 @@ function App() {
     change(group, (p) => ({ ...p, listeners: update(p.listeners) }))
   const setObjects = (group: string | null, update: (list: RoomObject[]) => RoomObject[]) =>
     change(group, (p) => ({ ...p, objects: update(p.objects) }))
+  const setSeats = (group: string | null, update: (list: SeatBlock[]) => SeatBlock[]) =>
+    change(group, (p) => ({ ...p, seats: update(p.seats) }))
 
   function select(next: Selection | null) {
     setSelection(next)
@@ -207,6 +244,7 @@ function App() {
         speakers: keepInsideRoom(p.speakers, next),
         listeners: keepInsideRoom(p.listeners, next),
         objects: p.objects.map((o) => keepObjectInside(o, next)),
+        seats: p.seats.map((b) => keepSeatsInside(b, next)),
         mapEarHeightM: Math.min(p.mapEarHeightM, next.heightM),
       }
     })
@@ -229,6 +267,19 @@ function App() {
     const obj = createObject(objects, room, crypto.randomUUID())
     setObjects(null, (list) => [...list, obj])
     select({ kind: 'object', id: obj.id })
+  }
+
+  function addSeats() {
+    const block = createSeatBlock(seats, room, crypto.randomUUID())
+    setSeats(null, (list) => [...list, block])
+    select({ kind: 'seats', id: block.id })
+  }
+
+  /** Change a block of seats, keeping every chair inside the room. */
+  function updateSeats(id: string, changes: Partial<SeatBlock>, group: string) {
+    setSeats(group, (list) =>
+      list.map((b) => (b.id === id ? keepSeatsInside({ ...b, ...changes }, room) : b)),
+    )
   }
 
   /** Change an object, keeping all of it inside the room. */
@@ -258,13 +309,21 @@ function App() {
   function move(kind: ItemKind, id: string, position: Point, group = `move:${id}`) {
     if (kind === 'speaker') updateSpeaker(id, position, group)
     else if (kind === 'listener') updateListener(id, position, group)
+    else if (kind === 'seats') updateSeats(id, position, group)
     else updateObject(id, position, group)
+  }
+
+  /** Dragging in the room. A person dropped on a chair sits in it (centred, seated ear height). */
+  function drag(kind: ItemKind, id: string, position: Point) {
+    const seat = kind === 'listener' ? seatNear(position, seats) : null
+    if (seat) updateListener(id, { x: seat.x, y: seat.y, z: SEAT_EAR_HEIGHT_M }, `move:${id}`)
+    else move(kind, id, position)
   }
 
   /** Move the selected item with the arrow keys, keeping it inside the room. */
   function nudge(item: Selection, dx: number, dy: number) {
-    const list: readonly (Point & { id: string })[] =
-      item.kind === 'speaker' ? speakers : item.kind === 'listener' ? listeners : objects
+    const lists = { speaker: speakers, listener: listeners, object: objects, seats }
+    const list: readonly (Point & { id: string })[] = lists[item.kind]
     const current = list.find((i) => i.id === item.id)
     if (!current) return
     const p = clampToRoom({ x: current.x + dx, y: current.y + dy }, room)
@@ -306,6 +365,8 @@ function App() {
       setSpeakers(null, (list) => list.filter((s) => s.id !== item.id))
     } else if (item.kind === 'object') {
       setObjects(null, (list) => list.filter((o) => o.id !== item.id))
+    } else if (item.kind === 'seats') {
+      setSeats(null, (list) => list.filter((b) => b.id !== item.id))
     } else {
       setListeners(null, (list) => list.filter((l) => l.id !== item.id))
       setActiveListenerId((current) => (current === item.id ? null : current))
@@ -419,7 +480,10 @@ function App() {
               <Plus size={16} aria-hidden="true" /> Add delay speaker
             </button>
             <button type="button" className="button" onClick={addListener}>
-              <UserPlus size={16} aria-hidden="true" /> Add listener
+              <UserPlus size={16} aria-hidden="true" /> Add person
+            </button>
+            <button type="button" className="button" onClick={addSeats}>
+              <Armchair size={16} aria-hidden="true" /> Add seats
             </button>
             <button type="button" className="button" onClick={addObject}>
               <RectangleHorizontal size={16} aria-hidden="true" /> Add object
@@ -476,7 +540,17 @@ function App() {
               importMessage={importMessage}
               onDismissMessage={() => setImportMessage(null)}
             />
-            {selectedObject ? (
+            {selectedSeats ? (
+              <SeatsPanel
+                block={selectedSeats}
+                levels={seatLevelsByBlock.get(selectedSeats.id) ?? []}
+                room={room}
+                onChange={(changes) =>
+                  updateSeats(selectedSeats.id, changes, editGroup(selectedSeats.id, changes))
+                }
+                onDelete={() => deleteItem({ kind: 'seats', id: selectedSeats.id })}
+              />
+            ) : selectedObject ? (
               <ObjectPanel
                 object={selectedObject}
                 room={room}
@@ -489,6 +563,7 @@ function App() {
               <ListenerPanel
                 listener={selectedListener}
                 room={room}
+                levelDb={personLevels.get(selectedListener.id) ?? null}
                 onChange={(changes) =>
                   updateListener(selectedListener.id, changes, editGroup(selectedListener.id, changes))
                 }
@@ -577,6 +652,9 @@ function App() {
                     speakers={speakers}
                     listeners={listeners}
                     objects={objects}
+                    seatBlocks={seats}
+                    seatLevels={seatLevelsByBlock}
+                    personLevels={personLevels}
                     selection={selection}
                     activeListenerId={activeListenerId}
                     onSelect={select}
@@ -594,16 +672,17 @@ function App() {
                   speakers={speakers}
                   listeners={listeners}
                   objects={objects}
+                  seatBlocks={seats}
+                  seatLevels={seatLevelsByBlock}
+                  personLevels={personLevels}
                   models={models}
                   selection={selection}
                   activeListenerId={activeListenerId}
                   levelMap={levelMap}
-                  overlay={
-                    waves ? <WavesLayer {...waves} /> : null
-                  }
+                  overlay={waves ? <WavesLayer {...waves} /> : null}
                   onAutoAlign={autoAlign}
                   onSelect={select}
-                  onMove={move}
+                  onMove={drag}
                 />
               )}
 
@@ -633,9 +712,16 @@ function App() {
                 </li>
                 <li>
                   <svg viewBox="-1 -1 2 2" aria-hidden="true">
-                    <circle className="legend-listener" r={0.6} strokeWidth={0.25} />
+                    <ellipse className="legend-listener" rx={0.75} ry={0.4} strokeWidth={0.15} />
+                    <circle className="legend-listener" r={0.32} strokeWidth={0.12} />
                   </svg>
-                  Listener (green circle)
+                  Person (green figure, with the level they hear)
+                </li>
+                <li>
+                  <svg viewBox="-1 -1 2 2" aria-hidden="true">
+                    <rect className="seat-chair band-2" x={-0.6} y={-0.45} width={1.2} height={0.9} rx={0.2} strokeWidth={0.08} />
+                  </svg>
+                  Seat (coloured by level)
                 </li>
                 <li>
                   <svg viewBox="-1 -1 2 2" aria-hidden="true">
@@ -652,9 +738,11 @@ function App() {
                 </li>
               </ul>
 
-              {levelMap && (
+              {(levelMap || seats.length > 0 || listeners.length > 0) && (
                 <div className="map-legend">
-                  <p className="map-legend-title">Level map (combined level, dB)</p>
+                  <p className="map-legend-title">
+                    Level colours (combined level, dB){levelMap ? ': map, seats and people' : ''}
+                  </p>
                   <ul>
                     {LEVEL_BANDS.map((band, i) => (
                       <li key={band.label}>
@@ -663,6 +751,8 @@ function App() {
                       </li>
                     ))}
                   </ul>
+                  {levelMap && (
+                  <>
                   <NumberField
                     label="Map ear height (m)"
                     value={mapEarHeightM}
@@ -677,6 +767,8 @@ function App() {
                     (1.2 m is a seated ear, 1.7 m standing). Same formula as the results panel; no
                     walls or reflections.
                   </p>
+                  </>
+                  )}
                 </div>
               )}
             </section>
@@ -727,6 +819,7 @@ function App() {
         speakers={speakers}
         listeners={listeners}
         objects={objects}
+        seatBlocks={seats}
         models={models}
         temperatureC={temperatureC}
         offsetMs={offsetMs}

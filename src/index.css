@@ -461,6 +461,35 @@ select:focus-visible {
   fill: var(--listener);
 }
 
+/* The level disc behind each person: a band colour, or a faint grey with no level. */
+.person-level {
+  fill: var(--grid);
+  opacity: 0.9;
+}
+
+.listener.is-active .person-head {
+  fill: var(--floor);
+}
+
+/* Seats: chairs coloured by level */
+.seat-block {
+  cursor: grab;
+}
+
+.seat-block-outline {
+  fill: transparent;
+  stroke: var(--muted);
+}
+
+.seat-block.is-selected .seat-block-outline {
+  stroke: var(--accent);
+}
+
+.seat-chair {
+  fill: var(--grid);
+  stroke: var(--muted);
+}
+
 .sight-lines line {
   stroke: var(--muted);
 }
@@ -963,4 +992,44 @@ select:focus-visible {
   border-radius: 4px;
   opacity: 0.9;
   pointer-events: none;
+}
+
+/* People and seats panels */
+.person-hears {
+  margin: 0 0 0.5rem;
+  font-size: 1.1rem;
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.button-row .button[aria-pressed='true'] {
+  border-color: var(--listener);
+  color: var(--listener);
+}
+
+.seat-summary p,
+.seat-summary ul {
+  margin: 0 0 0.5rem;
+}
+
+.seat-summary ul {
+  padding-left: 1.2rem;
+}
+
+.label-3d.selected {
+  border-color: var(--accent);
+}
+
+.label-swatch {
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  margin-right: 0.3rem;
+  border-radius: 2px;
+  vertical-align: -0.05rem;
 }

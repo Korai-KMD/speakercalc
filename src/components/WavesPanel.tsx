@@ -130,7 +130,7 @@ export function WavesPanel({
           </p>
         </>
       )}
-      {!listener && <p className="hint">Click a listener to see when each clap reaches them.</p>}
+      {!listener && <p className="hint">Click a person to see when each clap reaches them.</p>}
     </section>
   )
 }

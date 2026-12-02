@@ -112,6 +112,14 @@ Use only these formulas. Do not substitute others.
   (default 1.2 m). Align moves a delay speaker across the floor plan onto the
   line from main to listener and keeps its height; the delay uses 3D
   distances.
+- **People and seats:** listeners are shown as people (P1, P2, ...), each
+  with the combined level they hear always on screen (number plus level
+  band colour). Sitting = ears 1.2 m, standing = 1.7 m. Seats are blocks of
+  straight rows facing the stage (row A nearest y = 0, seat 1 on the left);
+  each chair's level is worked out like a person sitting there (ears
+  1.2 m). A person dragged within 0.4 m of a chair sits in it. Seats are
+  drawn only: they don't block sound. The sheet works out the loudest and
+  quietest seat of each block.
 - **Muted speakers:** a speaker can be muted (`muted`, starts false). It
   stays in the room with its settings, but every calculation (levels, level
   map, delays, waves, power check, listening test, worked sheet) leaves it
@@ -138,8 +146,9 @@ Use only these formulas. Do not substitute others.
   Speakers and listeners have a height (z), and distances are straight
   lines through the air in 3D. The floor is flat. (In scope since the user
   chose "real 3D sound"; see "Heights" in the acoustics rules.)
-- Objects in the room (stage, bar and so on) are drawn only. They do not
-  block or absorb sound. Their height is only used to draw the 3D view.
+- Objects in the room (stage, bar and so on), seats and people are drawn
+  only. They do not block or absorb sound. An object's height is only used
+  to draw the 3D view.
 - The printed sheet lists these assumptions.
 - If asked to build anything on this list, say it is out of scope under
   CLAUDE.md and stop. Only build it if I explicitly change the scope and

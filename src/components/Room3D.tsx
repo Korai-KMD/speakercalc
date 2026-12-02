@@ -4,9 +4,11 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js'
 import type { Point3, Room } from '../acoustics/geometry'
+import { bandIndex } from '../model/levelMap'
 import { linkedMain } from '../model/links'
 import type { Listener } from '../model/listeners'
 import type { RoomObject } from '../model/objects'
+import { SEAT_EAR_HEIGHT_M, type SeatBlock, type SeatLevel } from '../model/seats'
 import type { PlacedSpeaker } from '../model/speakers'
 import {
   defaultCamera,
@@ -26,6 +28,11 @@ interface Props {
   speakers: readonly PlacedSpeaker[]
   listeners: readonly Listener[]
   objects: readonly RoomObject[]
+  seatBlocks: readonly SeatBlock[]
+  /** The level at every seat, by block id. */
+  seatLevels: ReadonlyMap<string, readonly SeatLevel[]>
+  /** The level each person hears, by person id. */
+  personLevels: ReadonlyMap<string, number | null>
   selection: Selection | null
   activeListenerId: string | null
   onSelect: (selection: Selection | null) => void
@@ -61,6 +68,8 @@ function readColours() {
     object: get('--muted'),
     accent: get('--accent'),
     text: get('--text'),
+    /** The level-band colours, quietest first (same as the level map). */
+    bands: [0, 1, 2, 3, 4].map((i) => get(`--band-${i}`)),
   }
 }
 
@@ -80,10 +89,21 @@ function line(points: THREE.Vector3[], colour: string, opacity = 1, dashM = 0): 
   return l
 }
 
-function label(text: string, at: THREE.Vector3, className = 'label-3d'): CSS2DObject {
+function label(
+  text: string,
+  at: THREE.Vector3,
+  className = 'label-3d',
+  /** A level band (0 to 4) to show as a colour swatch before the text. */
+  band?: number,
+): CSS2DObject {
   const div = document.createElement('div')
   div.className = className
-  div.textContent = text
+  if (band !== undefined) {
+    const swatch = document.createElement('span')
+    swatch.className = `label-swatch band-${band}`
+    div.append(swatch)
+  }
+  div.append(text)
   const obj = new CSS2DObject(div)
   obj.position.copy(at)
   return obj
@@ -221,6 +241,9 @@ export default function Room3D({
   speakers,
   listeners,
   objects,
+  seatBlocks,
+  seatLevels,
+  personLevels,
   selection,
   activeListenerId,
   onSelect,
@@ -439,21 +462,70 @@ export default function Room3D({
       if (linked) group.add(line([v(linked), v(sp)], colours.delay, 0.8, 0.3 * k))
     }
 
-    // Listeners: green balls at ear height, with lines to the speakers for the active one.
+    // Seats: one small chair per seat, coloured by the level there (grey with no level).
+    const chairGeometry = new THREE.BoxGeometry(1, 1, 1)
+    for (const b of seatBlocks) {
+      const levels = seatLevels.get(b.id) ?? []
+      if (levels.length === 0) continue
+      const chairW = b.seatSpacingM * 0.8
+      const chairL = Math.min(b.rowSpacingM * 0.6, chairW)
+      const seatHeightM = 0.45
+      const chairs = new THREE.InstancedMesh(
+        chairGeometry.clone(),
+        new THREE.MeshStandardMaterial({ color: 0xffffff }),
+        levels.length,
+      )
+      const place = new THREE.Matrix4()
+      const tint = new THREE.Color()
+      levels.forEach(({ seat, levelDb }, i) => {
+        const at = v({ x: seat.x, y: seat.y, z: seatHeightM / 2 })
+        place.makeScale(chairW, seatHeightM, chairL).setPosition(at)
+        chairs.setMatrixAt(i, place)
+        chairs.setColorAt(i, tint.set(levelDb === null ? colours.grid : colours.bands[bandIndex(levelDb)]))
+      })
+      chairs.userData.selection = { kind: 'seats', id: b.id } satisfies Selection
+      picks.push(chairs)
+      group.add(chairs)
+      const front = Math.min(...levels.map((l) => l.seat.y))
+      group.add(
+        label(
+          b.label,
+          v({ x: b.x, y: front - b.rowSpacingM, z: SEAT_EAR_HEIGHT_M }),
+          isSelected('seats', b.id) ? 'label-3d selected' : 'label-3d',
+        ),
+      )
+    }
+    chairGeometry.dispose()
+
+    // People: a simple figure (body and head) with ears at their height, and a label with
+    // the level they hear. Lines to the speakers for the active one.
     for (const l of listeners) {
-      const geometry = new THREE.SphereGeometry(0.25 * k, 24, 16)
-      const ball = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: colours.listener }))
-      ball.position.copy(v(l))
-      ball.userData.selection = { kind: 'listener', id: l.id } satisfies Selection
-      picks.push(ball)
-      group.add(ball)
+      const material = new THREE.MeshStandardMaterial({ color: colours.listener })
+      const headR = 0.13 * k
+      const bodyTop = Math.max(l.z - headR * 1.2, 0.1)
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.12 * k, 0.2 * k, bodyTop, 16), material)
+      body.position.copy(v({ ...l, z: bodyTop / 2 }))
+      const head = new THREE.Mesh(new THREE.SphereGeometry(headR, 24, 16), material.clone())
+      head.position.copy(v(l))
+      for (const part of [body, head]) {
+        part.userData.selection = { kind: 'listener', id: l.id } satisfies Selection
+        picks.push(part)
+        group.add(part)
+      }
       if (isSelected('listener', l.id)) {
-        const ring = outline(new THREE.BoxGeometry(0.7 * k, 0.7 * k, 0.7 * k), colours.accent)
-        ring.position.copy(ball.position)
+        const ring = outline(new THREE.BoxGeometry(0.7 * k, l.z + 0.4 * k, 0.7 * k), colours.accent)
+        ring.position.copy(v({ ...l, z: (l.z + 0.4 * k) / 2 }))
         group.add(ring)
       }
-      group.add(line([v({ ...l, z: 0 }), v(l)], colours.listener, 0.5))
-      group.add(label(`${l.label} · ${l.z.toFixed(1)} m`, v({ ...l, z: l.z + 0.5 * k })))
+      const level = personLevels.get(l.id) ?? null
+      group.add(
+        label(
+          `${l.label} · ${level === null ? '— dB' : `${level.toFixed(1)} dB`}`,
+          v({ ...l, z: l.z + 0.45 * k }),
+          'label-3d',
+          level === null ? undefined : bandIndex(level),
+        ),
+      )
       if (l.id === activeListenerId) {
         for (const sp of speakers) {
           if (!sp.muted) group.add(line([v(l), v(sp)], colours.text, 0.5, 0.25 * k))
@@ -466,7 +538,7 @@ export default function Room3D({
     s.render()
 
     return () => removeGroup(s.scene, group)
-  }, [room, speakers, listeners, objects, selection, activeListenerId, scheme])
+  }, [room, speakers, listeners, objects, seatBlocks, seatLevels, personLevels, selection, activeListenerId, scheme])
 
   if (failed) {
     return (

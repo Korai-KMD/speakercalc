@@ -139,7 +139,7 @@ export function ListeningTest({ suggestion }: Props) {
           className="button"
           disabled={!suggestion}
           onClick={() => suggestion && setSettings(suggestion)}
-          title={suggestion ? undefined : 'Needs a listener, a main speaker and a delay speaker'}
+          title={suggestion ? undefined : 'Needs a person, a main speaker and a delay speaker'}
         >
           <Wand2 size={16} aria-hidden="true" /> Use my room
         </button>

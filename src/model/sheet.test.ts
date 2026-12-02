@@ -172,3 +172,34 @@ describe('muted speakers on the worked sheet', () => {
     expect(muted).toEqual(without)
   })
 })
+
+describe('seats on the worked sheet', () => {
+  it('writes out the quietest and loudest seat of each block, the same way as a person', () => {
+    const block = {
+      id: 'b',
+      label: 'Seats 1',
+      x: 10,
+      y: 10,
+      rows: 3,
+      seatsPerRow: 4,
+      seatSpacingM: 0.5,
+      rowSpacingM: 1,
+    }
+    const sheet = buildWorkedSheet({
+      speakers: [speakerAt('S1', 'main', 10, 0)],
+      listeners: [],
+      models,
+      temperatureC: 20,
+      offsetMs: 15,
+      targetDb: 95,
+      headroomDb: 6,
+      seatBlocks: [block],
+    })
+    const [seats] = sheet.seats
+    expect(seats.seatCount).toBe(12)
+    expect(seats.loudest?.label).toMatch(/^Row A/)
+    expect(seats.quietest?.label).toMatch(/^Row C/)
+    expect(seats.loudest?.levels[0].steps[0]).toContain('distance = √(')
+    expect(seats.loudest?.total?.answer).toMatch(/dB$/)
+  })
+})

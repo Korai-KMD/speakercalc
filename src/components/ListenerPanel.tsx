@@ -1,20 +1,46 @@
-import { Trash2 } from 'lucide-react'
+import { Armchair, PersonStanding, Trash2 } from 'lucide-react'
 import type { Room } from '../acoustics/geometry'
-import type { Listener } from '../model/listeners'
+import { DEFAULT_EAR_HEIGHT_M, STANDING_EAR_HEIGHT_M, type Listener } from '../model/listeners'
 import { NumberField } from './NumberField'
 
 interface Props {
   listener: Listener
   room: Room
+  /** The combined level this person hears, in dB, or null if it can't be worked out. */
+  levelDb: number | null
   onChange: (changes: Partial<Listener>) => void
   onDelete: () => void
 }
 
-/** Position of the selected listener. */
-export function ListenerPanel({ listener, room, onChange, onDelete }: Props) {
+/** The selected person: what they hear, sitting or standing, and where they are. */
+export function ListenerPanel({ listener, room, levelDb, onChange, onDelete }: Props) {
+  const sitting = listener.z === DEFAULT_EAR_HEIGHT_M
+  const standing = listener.z === STANDING_EAR_HEIGHT_M
   return (
     <section className="panel">
-      <h2>Selected: {listener.label}</h2>
+      <h2>Selected: person {listener.label}</h2>
+      <p className="person-hears">
+        Hears{' '}
+        <strong>{levelDb === null ? '— (add a speaker)' : `${levelDb.toFixed(1)} dB`}</strong>
+      </p>
+      <div className="button-row">
+        <button
+          type="button"
+          className="button small"
+          aria-pressed={sitting}
+          onClick={() => onChange({ z: Math.min(DEFAULT_EAR_HEIGHT_M, room.heightM) })}
+        >
+          <Armchair size={14} aria-hidden="true" /> Sitting ({DEFAULT_EAR_HEIGHT_M} m)
+        </button>
+        <button
+          type="button"
+          className="button small"
+          aria-pressed={standing}
+          onClick={() => onChange({ z: Math.min(STANDING_EAR_HEIGHT_M, room.heightM) })}
+        >
+          <PersonStanding size={14} aria-hidden="true" /> Standing ({STANDING_EAR_HEIGHT_M} m)
+        </button>
+      </div>
       <div className="field-row">
         <NumberField
           label="Across, x (m)"
@@ -41,7 +67,9 @@ export function ListenerPanel({ listener, room, onChange, onDelete }: Props) {
           onChange={(z) => onChange({ z })}
         />
       </div>
-      <p className="hint">Ear height: about 1.2 m sitting, 1.7 m standing.</p>
+      <p className="hint">
+        The level is worked out at their ears. Drag them onto a chair to sit them in it.
+      </p>
       <button type="button" className="button danger" onClick={onDelete}>
         <Trash2 size={16} aria-hidden="true" /> Delete {listener.label}
       </button>

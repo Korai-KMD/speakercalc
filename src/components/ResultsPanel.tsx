@@ -12,9 +12,9 @@ export function ResultsPanel({ listener, levels }: Props) {
     return (
       <section className="panel">
         <h2>
-          <User size={18} aria-hidden="true" /> Listener results
+          <User size={18} aria-hidden="true" /> What this person hears
         </h2>
-        <p className="hint">Add a listener and click it to see how loud it is there.</p>
+        <p className="hint">Add a person and click them to see how loud it is there.</p>
       </section>
     )
   }

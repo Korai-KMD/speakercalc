@@ -37,14 +37,14 @@ function expected(id: string, key: string): number {
 }
 
 describe('nextListenerLabel and createListener', () => {
-  it('labels listeners L1, L2, ...', () => {
-    expect(nextListenerLabel([])).toBe('L1')
-    expect(nextListenerLabel([listenerAt(0, 0)])).toBe('L2')
+  it('labels people P1, P2, ...', () => {
+    expect(nextListenerLabel([])).toBe('P1')
+    expect(nextListenerLabel([{ ...listenerAt(0, 0), label: 'P1' }])).toBe('P2')
   })
 
-  it('puts a new listener inside the room', () => {
+  it('puts a new person inside the room', () => {
     const l = createListener([], { widthM: 20, lengthM: 30, heightM: 8 }, 'a')
-    expect(l).toMatchObject({ label: 'L1', x: 10, y: 7.5 })
+    expect(l).toMatchObject({ label: 'P1', x: 10, y: 7.5 })
   })
 })
 

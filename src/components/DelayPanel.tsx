@@ -57,7 +57,7 @@ export function DelayPanel({
       </h2>
 
       {!listener || !delays ? (
-        <p className="hint">Add a listener and click it to work out delay times for that seat.</p>
+        <p className="hint">Add a person and click them to work out delay times for where they are.</p>
       ) : (
         <>
           <p className="hint">

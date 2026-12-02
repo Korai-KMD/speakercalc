@@ -1,9 +1,10 @@
 import type { Room } from '../acoustics/geometry'
 import type { SpeakerModel } from '../model/library'
-import type { Listener } from '../model/listeners'
+import { levelsAtListener, type Listener } from '../model/listeners'
 import type { RoomObject } from '../model/objects'
-import { buildWorkedSheet, type Working } from '../model/sheet'
-import type { PlacedSpeaker } from '../model/speakers'
+import { SEAT_EAR_HEIGHT_M, seatLevels, type SeatBlock } from '../model/seats'
+import { buildWorkedSheet, type SeatWorking, type Working } from '../model/sheet'
+import { audibleSpeakers, type PlacedSpeaker } from '../model/speakers'
 import { RoomView } from './RoomView'
 
 interface Props {
@@ -11,6 +12,7 @@ interface Props {
   speakers: readonly PlacedSpeaker[]
   listeners: readonly Listener[]
   objects: readonly RoomObject[]
+  seatBlocks: readonly SeatBlock[]
   models: readonly SpeakerModel[]
   temperatureC: number
   offsetMs: number
@@ -40,7 +42,32 @@ function WorkingBlock({ w }: { w: Working }) {
  * The printable worked sheet. Hidden on screen; the print stylesheet shows
  * only this when you print (and you can save it as a PDF from there).
  */
-export function WorkedSheet({ room, speakers, listeners, objects, models, temperatureC, offsetMs, targetDb, headroomDb }: Props) {
+function SeatBlockWorking({ heading, seat }: { heading: string; seat: SeatWorking }) {
+  return (
+    <>
+      <h4>
+        {heading}: {seat.label}
+      </h4>
+      {seat.levels.map((w) => (
+        <WorkingBlock key={w.title} w={w} />
+      ))}
+      {seat.total && <WorkingBlock w={seat.total} />}
+    </>
+  )
+}
+
+export function WorkedSheet({
+  room,
+  speakers,
+  listeners,
+  objects,
+  seatBlocks,
+  models,
+  temperatureC,
+  offsetMs,
+  targetDb,
+  headroomDb,
+}: Props) {
   const sheet = buildWorkedSheet({
     speakers,
     listeners,
@@ -49,7 +76,12 @@ export function WorkedSheet({ room, speakers, listeners, objects, models, temper
     offsetMs,
     targetDb,
     headroomDb,
+    seatBlocks,
   })
+  // For the room picture: the level at each person and seat (muted speakers left out).
+  const audible = audibleSpeakers(speakers)
+  const personLevels = new Map(listeners.map((l) => [l.id, levelsAtListener(l, audible, models).totalDb]))
+  const levelsBySeatBlock = new Map(seatBlocks.map((b) => [b.id, seatLevels(b, audible, models)]))
   const today = new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' })
 
   return (
@@ -66,13 +98,17 @@ export function WorkedSheet({ room, speakers, listeners, objects, models, temper
         <h2>Room</h2>
         <p className="sheet-small">
           Seen from above. (0, 0) is the bottom-left corner; x runs across, y runs along. Main
-          speakers are squares, delay speakers diamonds, listeners circles, objects grey boxes.
+          speakers are squares, delay speakers diamonds, people green figures with the level they
+          hear, seats coloured by level, objects grey boxes.
         </p>
         <RoomView
           room={room}
           speakers={speakers}
           listeners={listeners}
           objects={objects}
+          seatBlocks={seatBlocks}
+          seatLevels={levelsBySeatBlock}
+          personLevels={personLevels}
           models={models}
           selection={null}
           activeListenerId={null}
@@ -136,17 +172,18 @@ export function WorkedSheet({ room, speakers, listeners, objects, models, temper
       </section>
 
       <section>
-        <h2>Listeners</h2>
+        <h2>People</h2>
         {listeners.length === 0 ? (
-          <p>No listener positions placed, so there are no levels or delay times to show.</p>
+          <p>No people placed, so there are no levels or delay times to show.</p>
         ) : (
           <table className="sheet-table">
             <thead>
               <tr>
-                <th>Listener</th>
+                <th>Person</th>
                 <th>x</th>
                 <th>y</th>
-                <th>z (height)</th>
+                <th>z (ears)</th>
+                <th>Hears</th>
               </tr>
             </thead>
             <tbody>
@@ -156,6 +193,10 @@ export function WorkedSheet({ room, speakers, listeners, objects, models, temper
                   <td>{l.x.toFixed(2)} m</td>
                   <td>{l.y.toFixed(2)} m</td>
                   <td>{l.z.toFixed(2)} m</td>
+                  <td>{(() => {
+                    const level = personLevels.get(l.id)
+                    return level == null ? '—' : `${level.toFixed(1)} dB`
+                  })()}</td>
                 </tr>
               ))}
             </tbody>
@@ -201,10 +242,32 @@ export function WorkedSheet({ room, speakers, listeners, objects, models, temper
         <WorkingBlock w={sheet.speed} />
       </section>
 
+      {sheet.seats.length > 0 && (
+        <section>
+          <h2>Seats</h2>
+          <p className="sheet-small">
+            Levels at seated ear height ({SEAT_EAR_HEIGHT_M} m), same formula as for people. Row A is
+            nearest the stage; seat 1 is on the left. Seats are drawn only; they do not block sound.
+            For each block, the loudest and quietest seat are worked out in full.
+          </p>
+          {sheet.seats.map((bs) => (
+            <div key={bs.block.id} className="sheet-listener">
+              <h3>
+                {bs.block.label}: {bs.block.rows} rows × {bs.block.seatsPerRow} seats ({bs.seatCount}{' '}
+                seats), centred at ({bs.block.x.toFixed(2)} m, {bs.block.y.toFixed(2)} m)
+              </h3>
+              {bs.loudest && <SeatBlockWorking heading="Loudest seat" seat={bs.loudest} />}
+              {bs.quietest && <SeatBlockWorking heading="Quietest seat" seat={bs.quietest} />}
+              {!bs.loudest && <p>No speakers are on, so the seats have no level.</p>}
+            </div>
+          ))}
+        </section>
+      )}
+
       {sheet.listeners.map((ls) => (
         <section key={ls.listener.id} className="sheet-listener">
           <h3>
-            Listener {ls.listener.label} at ({ls.listener.x.toFixed(2)} m, {ls.listener.y.toFixed(2)}{' '}
+            Person {ls.listener.label} at ({ls.listener.x.toFixed(2)} m, {ls.listener.y.toFixed(2)}{' '}
             m)
           </h3>
           {ls.levels.map((w) => (
@@ -230,7 +293,7 @@ export function WorkedSheet({ room, speakers, listeners, objects, models, temper
           furthest listener it covers.
         </p>
         {sheet.power.length === 0 ? (
-          <p>No speaker covers a listener yet.</p>
+          <p>No speaker covers a person yet.</p>
         ) : (
           sheet.power.map((w) => <WorkingBlock key={w.title} w={w} />)
         )}

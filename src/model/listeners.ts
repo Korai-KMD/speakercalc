@@ -1,6 +1,7 @@
 /**
- * Listener positions: places in the room where we want to know the level.
- * Pure functions only. Positions are in metres from the bottom-left corner.
+ * Listeners: the people in the room, where we want to know the level. On
+ * screen they are called people (P1, P2, ...). Pure functions only.
+ * Positions are in metres from the bottom-left corner.
  */
 import { clampHeight, clampToRoom, distance3d, type Room } from '../acoustics/geometry'
 import { combineLevels, splAtDistance } from '../acoustics/acoustics'
@@ -18,16 +19,18 @@ export interface Listener {
   z: number
 }
 
-/** A seated listener's ears are about 1.2 m above the floor. */
+/** A seated person's ears are about 1.2 m above the floor … */
 export const DEFAULT_EAR_HEIGHT_M = 1.2
+/** … and a standing person's about 1.7 m. */
+export const STANDING_EAR_HEIGHT_M = 1.7
 
-/** The next free label: L1, L2, ... */
+/** The next free label: P1, P2, ... (P for person). */
 export function nextListenerLabel(listeners: readonly Listener[]): string {
   const highest = listeners.reduce((max, l) => {
-    const n = /^L(\d+)$/.exec(l.label)
+    const n = /^P(\d+)$/.exec(l.label)
     return n ? Math.max(max, Number(n[1])) : max
   }, 0)
-  return `L${highest + 1}`
+  return `P${highest + 1}`
 }
 
 /** A new listener three-quarters of the way to the back wall, nudged so they don't stack. */

@@ -9,6 +9,7 @@ import { delaysAtListener } from './delays'
 import { levelsAtListener, type Listener } from './listeners'
 import type { SpeakerModel } from './library'
 import { powerNeeds } from './power'
+import { quietestAndLoudest, seatAsListener, seatLevels, type SeatBlock } from './seats'
 import { audibleSpeakers, type PlacedSpeaker } from './speakers'
 
 /** One answer with its working. */
@@ -30,9 +31,25 @@ export interface ListenerSheet {
   notes: string[]
 }
 
+/** The level working for one seat. */
+export interface SeatWorking {
+  label: string
+  levels: Working[]
+  total: Working | null
+}
+
+/** The quietest and loudest seat in a block, with their working. */
+export interface SeatBlockSheet {
+  block: SeatBlock
+  seatCount: number
+  quietest: SeatWorking | null
+  loudest: SeatWorking | null
+}
+
 export interface WorkedSheet {
   speed: Working
   listeners: ListenerSheet[]
+  seats: SeatBlockSheet[]
   /** Amplifier power for each speaker that covers at least one listener. */
   power: Working[]
 }
@@ -45,6 +62,7 @@ export interface SheetInput {
   offsetMs: number
   targetDb: number
   headroomDb: number
+  seatBlocks?: readonly SeatBlock[]
 }
 
 const m = (v: number) => v.toFixed(2)
@@ -57,6 +75,50 @@ const plain = (v: number) => String(Number(v.toFixed(2)))
 /** "√(3.00² + 4.00² + 2.80²) = 5.68 m": how far apart two points are, through the air. */
 function distanceStep(a: Point3, b: Point3, d: number): string {
   return `distance = √(${m(Math.abs(b.x - a.x))}² + ${m(Math.abs(b.y - a.y))}² + ${m(Math.abs(b.z - a.z))}²) = ${m(d)} m`
+}
+
+/** The level from each speaker at a listener (or seat), and the combined level, written out. */
+function levelWorkings(
+  listener: Listener,
+  speakers: readonly PlacedSpeaker[],
+  models: readonly SpeakerModel[],
+): { levels: Working[]; total: Working | null; notes: string[] } {
+  const notes: string[] = []
+  const levelResult = levelsAtListener(listener, speakers, models)
+
+  const levels: Working[] = levelResult.rows.map((r) => {
+    const title = `${r.speaker.label} → ${listener.label}`
+    const formula = 'SPL = sensitivity + 10 × log10(power) − 20 × log10(distance)'
+    const distance = distanceStep(listener, r.speaker, r.distanceM)
+    if (r.splDb === null || !r.model) {
+      return { title, formula, steps: [distance], answer: '—', warning: r.problem }
+    }
+    const sens = r.model.sensitivityDb
+    return {
+      title,
+      formula,
+      steps: [
+        distance,
+        `SPL = ${plain(sens)} + 10 × log10(${plain(r.speaker.powerW)}) − 20 × log10(${m(r.distanceM)})`,
+        `    = ${plain(sens)} + ${db2(powerGainDb(r.speaker.powerW))} − ${db2(distanceLossDb(r.distanceM))} = ${db2(r.splDb)} dB`,
+      ],
+      answer: db1(r.splDb),
+    }
+  })
+
+  let total: Working | null = null
+  if (levelResult.totalDb !== null) {
+    const terms = levelResult.rows.map((r) => `10^(${db2(r.splDb as number)}/10)`).join(' + ')
+    total = {
+      title: `Combined level at ${listener.label}`,
+      formula: 'total = 10 × log10(10^(L1/10) + 10^(L2/10) + …)',
+      steps: [`total = 10 × log10(${terms}) = ${db2(levelResult.totalDb)} dB`],
+      answer: db1(levelResult.totalDb),
+    }
+  } else if (levelResult.problem) {
+    notes.push(`Combined level: ${levelResult.problem}`)
+  }
+  return { levels, total, notes }
 }
 
 export function buildWorkedSheet(input: SheetInput): WorkedSheet {
@@ -111,42 +173,23 @@ export function buildWorkedSheet(input: SheetInput): WorkedSheet {
   return {
     speed,
     power,
-    listeners: listeners.map((listener) => {
-      const notes: string[] = []
-      const levelResult = levelsAtListener(listener, speakers, models)
-
-      const levels: Working[] = levelResult.rows.map((r) => {
-        const title = `${r.speaker.label} → ${listener.label}`
-        const formula = 'SPL = sensitivity + 10 × log10(power) − 20 × log10(distance)'
-        const distance = distanceStep(listener, r.speaker, r.distanceM)
-        if (r.splDb === null || !r.model) {
-          return { title, formula, steps: [distance], answer: '—', warning: r.problem }
-        }
-        const sens = r.model.sensitivityDb
-        return {
-          title,
-          formula,
-          steps: [
-            distance,
-            `SPL = ${plain(sens)} + 10 × log10(${plain(r.speaker.powerW)}) − 20 × log10(${m(r.distanceM)})`,
-            `    = ${plain(sens)} + ${db2(powerGainDb(r.speaker.powerW))} − ${db2(distanceLossDb(r.distanceM))} = ${db2(r.splDb)} dB`,
-          ],
-          answer: db1(r.splDb),
-        }
-      })
-
-      let total: Working | null = null
-      if (levelResult.totalDb !== null) {
-        const terms = levelResult.rows.map((r) => `10^(${db2(r.splDb as number)}/10)`).join(' + ')
-        total = {
-          title: `Combined level at ${listener.label}`,
-          formula: 'total = 10 × log10(10^(L1/10) + 10^(L2/10) + …)',
-          steps: [`total = 10 × log10(${terms}) = ${db2(levelResult.totalDb)} dB`],
-          answer: db1(levelResult.totalDb),
-        }
-      } else if (levelResult.problem) {
-        notes.push(`Combined level: ${levelResult.problem}`)
+    seats: (input.seatBlocks ?? []).map((block): SeatBlockSheet => {
+      const levelsInBlock = seatLevels(block, speakers, models)
+      const ends = quietestAndLoudest(levelsInBlock)
+      const working = (seat: (typeof levelsInBlock)[number]['seat']): SeatWorking => {
+        const w = levelWorkings(seatAsListener(seat), speakers, models)
+        return { label: seat.label, levels: w.levels, total: w.total }
       }
+      return {
+        block,
+        seatCount: levelsInBlock.length,
+        quietest: ends ? working(ends.quietest.seat) : null,
+        loudest: ends ? working(ends.loudest.seat) : null,
+      }
+    }),
+    listeners: listeners.map((listener) => {
+      const { levels, total, notes } = levelWorkings(listener, speakers, models)
+
 
       const delayResult = delaysAtListener(listener, speakers, temperatureC, offsetMs)
       const delays: Working[] = delayResult.rows.map((r) => {

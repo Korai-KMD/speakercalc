@@ -5,9 +5,10 @@ import type { SpeakerModel } from '../model/library'
 import { linkedMain } from '../model/links'
 import type { Listener } from '../model/listeners'
 import type { RoomObject } from '../model/objects'
+import { blockSize, type SeatBlock, type SeatLevel } from '../model/seats'
 import type { PlacedSpeaker } from '../model/speakers'
 
-export type ItemKind = 'speaker' | 'listener' | 'object'
+export type ItemKind = 'speaker' | 'listener' | 'object' | 'seats'
 export interface Selection {
   kind: ItemKind
   id: string
@@ -18,6 +19,11 @@ interface Props {
   speakers: readonly PlacedSpeaker[]
   listeners: readonly Listener[]
   objects: readonly RoomObject[]
+  seatBlocks?: readonly SeatBlock[]
+  /** The level at every seat, by block id. */
+  seatLevels?: ReadonlyMap<string, readonly SeatLevel[]>
+  /** The level each person hears, by person id (null if it can't be worked out). */
+  personLevels?: ReadonlyMap<string, number | null>
   models: readonly SpeakerModel[]
   selection: Selection | null
   /** The listener whose lines to each speaker are drawn. */
@@ -32,6 +38,11 @@ interface Props {
   onMove: (kind: ItemKind, id: string, position: Point) => void
 }
 
+/** "94.3 dB", or a dash when the level can't be worked out. */
+function levelText(levelDb: number | null | undefined): string {
+  return levelDb == null ? '— dB' : `${levelDb.toFixed(1)} dB`
+}
+
 /**
  * Top-down drawing of the room. The SVG works in metres, so the maths never
  * sees pixels. Room y runs up from the bottom wall; SVG y runs down, so
@@ -42,6 +53,9 @@ export function RoomView({
   speakers,
   listeners,
   objects,
+  seatBlocks = [],
+  seatLevels,
+  personLevels,
   models,
   selection,
   activeListenerId,
@@ -117,7 +131,7 @@ export function RoomView({
         className="room-svg"
         viewBox={`${-margin} ${-margin} ${widthM + margin * 2} ${lengthM + margin * 2}`}
         role="img"
-        aria-label={`Room ${widthM} m wide and ${lengthM} m long, with ${speakers.length} speakers and ${listeners.length} listeners`}
+        aria-label={`Room ${widthM} m wide and ${lengthM} m long, with ${speakers.length} speakers and ${listeners.length} people`}
         onPointerDown={() => onSelect(null)}
         onPointerMove={(e) => {
           if (!levelMap) return
@@ -179,6 +193,52 @@ export function RoomView({
                 fontSize={Math.min(unit * 0.9, o.lengthM * 0.6)}
               >
                 {o.label}
+              </text>
+            </g>
+          )
+        })}
+        {/* Seats: each chair is coloured by the level there. Drawn only: they do not block sound. */}
+        {seatBlocks.map((b) => {
+          const selected = isSelected('seats', b.id)
+          const { widthM: bw, lengthM: bl } = blockSize(b)
+          const chairW = b.seatSpacingM * 0.8
+          const chairL = Math.min(b.rowSpacingM * 0.6, chairW)
+          return (
+            <g
+              key={b.id}
+              className={`seat-block${selected ? ' is-selected' : ''}`}
+              {...dragHandlers('seats', b.id, b)}
+            >
+              <rect
+                className="seat-block-outline"
+                x={b.x - bw / 2}
+                y={toSvgY(b.y + bl / 2)}
+                width={bw}
+                height={bl}
+                strokeWidth={unit * (selected ? 0.12 : 0.05)}
+                strokeDasharray={`${unit * 0.3} ${unit * 0.2}`}
+              />
+              {(seatLevels?.get(b.id) ?? []).map(({ seat, levelDb }) => (
+                <rect
+                  key={seat.id}
+                  className={levelDb === null ? 'seat-chair' : `seat-chair band-${bandIndex(levelDb)}`}
+                  x={seat.x - chairW / 2}
+                  y={toSvgY(seat.y + chairL / 2)}
+                  width={chairW}
+                  height={chairL}
+                  rx={chairW * 0.15}
+                  strokeWidth={unit * 0.03}
+                >
+                  <title>{`${b.label}, ${seat.label}: ${levelDb === null ? 'no level' : `${levelDb.toFixed(1)} dB`}`}</title>
+                </rect>
+              ))}
+              <text
+                className="object-label"
+                x={b.x}
+                y={toSvgY(b.y + bl / 2) - unit * 0.6}
+                fontSize={unit * 0.7}
+              >
+                {b.label}
               </text>
             </g>
           )
@@ -328,7 +388,7 @@ export function RoomView({
               transform={`translate(${l.x} ${toSvgY(l.y)})`}
               {...dragHandlers('listener', l.id, l)}
             >
-              <title>{`${l.label} (listener), ${l.x.toFixed(2)} m across, ${l.y.toFixed(2)} m along, ears ${l.z.toFixed(2)} m up`}</title>
+              <title>{`${l.label} (person), ${l.x.toFixed(2)} m across, ${l.y.toFixed(2)} m along, ears ${l.z.toFixed(2)} m up, hears ${levelText(personLevels?.get(l.id))}`}</title>
               {selected && (
                 <circle
                   className="item-selection"
@@ -337,11 +397,30 @@ export function RoomView({
                   strokeDasharray={`${unit * 0.3} ${unit * 0.2}`}
                 />
               )}
-              {/* Listener = circle, so it differs from both speaker shapes. */}
-              <circle className="listener-symbol" r={size * 0.6} strokeWidth={unit * 0.2} />
+              {/* The disc behind the person is coloured by the level they hear (same bands as the map). */}
+              {(() => {
+                const level = personLevels?.get(l.id)
+                return (
+                  <circle
+                    className={level == null ? 'person-level' : `person-level band-${bandIndex(level)}`}
+                    r={size * 0.95}
+                  />
+                )
+              })()}
+              {/* A person seen from above: shoulders and a head. Round, so it differs from the speaker shapes. */}
+              <ellipse
+                className="listener-symbol"
+                rx={size * 0.6}
+                ry={size * 0.32}
+                strokeWidth={unit * 0.12}
+              />
+              <circle className="listener-symbol person-head" r={size * 0.27} strokeWidth={unit * 0.1} />
               <circle className="hit-area" r={size * 1.2} />
-              <text className="item-label" y={size * 1.9} fontSize={unit * 0.9}>
-                {l.label} · {l.z.toFixed(1)} m
+              <text className="item-label" y={size * 2} fontSize={unit * 0.9}>
+                {l.label} · {levelText(personLevels?.get(l.id))}
+              </text>
+              <text className="item-detail" y={size * 2.8} fontSize={unit * 0.6}>
+                ears {l.z.toFixed(1)} m
               </text>
             </g>
           )
