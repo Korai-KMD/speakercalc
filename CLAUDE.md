@@ -46,6 +46,8 @@ can check every answer.
 - Distance in metres (m), time in milliseconds (ms), level in dB SPL, power
   in watts (W), temperature in °C, speed in m/s. Put the unit in variable
   names, e.g. `distanceM`, `powerW`, `delayMs`, `splDb`.
+- Heights: z is metres above the floor (z = 0 is the floor), up to the
+  room's ceiling height. The room drawing stays a top-down view.
 - Origin (0, 0) is the room's bottom-left corner seen from above. x runs right
   across the width and y runs up along the length. SVG's y runs down, so flip
   y only in the drawing code, never in the maths.
@@ -117,8 +119,10 @@ Use only these formulas. Do not substitute others.
   the back will be a little higher than predicted.
 - Speakers radiate equally in all directions. The coverage angle fields are
   kept for information only.
-- The room is a flat, top-down 2D rectangle. There is no height, and distances
-  are horizontal.
+- The room is a box: a rectangle seen from above plus a ceiling height.
+  Speakers and listeners have a height (z), and distances are straight
+  lines through the air in 3D. The floor is flat. (In scope since the user
+  chose "real 3D sound"; see "Heights" in the acoustics rules.)
 - Objects in the room (stage, bar and so on) are drawn only. They do not
   block or absorb sound.
 - The printed sheet lists these assumptions.
