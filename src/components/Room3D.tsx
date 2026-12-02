@@ -19,7 +19,7 @@ import {
   toWorld,
 } from '../model/view3d'
 import { flashingAt, ringsAt } from '../model/waves'
-import type { Selection } from './RoomView'
+import { levelText, shortLevelText, type Selection } from './RoomView'
 import { clockText, useWaveClock } from './useWaveClock'
 import type { WavesProps } from './WavesLayer'
 
@@ -518,9 +518,12 @@ export default function Room3D({
         group.add(ring)
       }
       const level = personLevels.get(l.id) ?? null
+      // Short label ("94"); the selected person gets their name, exact level and ear height.
       group.add(
         label(
-          `${l.label} · ${level === null ? '— dB' : `${level.toFixed(1)} dB`}`,
+          isSelected('listener', l.id)
+            ? `${l.label} · ${levelText(level)} · ears ${l.z.toFixed(1)} m`
+            : shortLevelText(level),
           v({ ...l, z: l.z + 0.45 * k }),
           'label-3d',
           level === null ? undefined : bandIndex(level),

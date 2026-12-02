@@ -54,7 +54,9 @@ can check every answer.
   across the width and y runs up along the length. SVG's y runs down, so flip
   y only in the drawing code, never in the maths.
 - Calculations keep full precision. Only the display is rounded: dB 1 decimal
-  place, ms 1, metres 2, watts 0.
+  place, ms 1, metres 2, watts 0. Exception: the short level label above each
+  person in the room is whole dB ("94"), to keep a full room readable; the
+  selected person's label, tooltips, panels and the sheet use 1 decimal.
 - Use Australian spelling in the interface (metre, colour, centre).
 - Level map: about 60 squares along the longer wall (never under 0.25 m),
   level at each square's centre. Five fixed 5 dB bands of one blue: under 85,

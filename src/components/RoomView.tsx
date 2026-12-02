@@ -39,8 +39,17 @@ interface Props {
 }
 
 /** "94.3 dB", or a dash when the level can't be worked out. */
-function levelText(levelDb: number | null | undefined): string {
+export function levelText(levelDb: number | null | undefined): string {
   return levelDb == null ? '— dB' : `${levelDb.toFixed(1)} dB`
+}
+
+/**
+ * The short label above a person in the room: just the level in whole dB
+ * ("94"), so a full room stays readable. The name, exact level and ear
+ * height show when you point at them or select them.
+ */
+export function shortLevelText(levelDb: number | null | undefined): string {
+  return levelDb == null ? '—' : String(Math.round(levelDb))
 }
 
 /**
@@ -416,12 +425,20 @@ export function RoomView({
               />
               <circle className="listener-symbol person-head" r={size * 0.27} strokeWidth={unit * 0.1} />
               <circle className="hit-area" r={size * 1.2} />
-              <text className="item-label" y={size * 2} fontSize={unit * 0.9}>
-                {l.label} · {levelText(personLevels?.get(l.id))}
-              </text>
-              <text className="item-detail" y={size * 2.8} fontSize={unit * 0.6}>
-                ears {l.z.toFixed(1)} m
-              </text>
+              {selected ? (
+                <>
+                  <text className="item-label" y={size * 2} fontSize={unit * 0.9}>
+                    {l.label} · {levelText(personLevels?.get(l.id))}
+                  </text>
+                  <text className="item-detail" y={size * 2.8} fontSize={unit * 0.6}>
+                    ears {l.z.toFixed(1)} m
+                  </text>
+                </>
+              ) : (
+                <text className="item-label" y={size * 1.85} fontSize={unit * 0.75}>
+                  {shortLevelText(personLevels?.get(l.id))}
+                </text>
+              )}
             </g>
           )
         })}

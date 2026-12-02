@@ -780,7 +780,7 @@ function App() {
                     <ellipse className="legend-listener" rx={0.75} ry={0.4} strokeWidth={0.15} />
                     <circle className="legend-listener" r={0.32} strokeWidth={0.12} />
                   </svg>
-                  Person (green figure, with the level they hear)
+                  Person (green figure; the number is the level they hear, in dB. Point at or click them for more)
                 </li>
                 <li>
                   <svg viewBox="-1 -1 2 2" aria-hidden="true">
