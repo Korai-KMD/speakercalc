@@ -89,7 +89,9 @@ export function SpeakerPanel({ speaker, models, room, onChange, onChangeModel, o
       <button type="button" className="button danger" onClick={onDelete}>
         <Trash2 size={16} aria-hidden="true" /> Delete {speaker.label}
       </button>
-      <p className="hint">You can also press Delete.</p>
+      <p className="hint">
+        Keys: Delete removes it. Arrow keys move it 0.1 m (hold Shift for 1 m). Ctrl+Z undoes.
+      </p>
     </section>
   )
 }

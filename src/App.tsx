@@ -1,8 +1,18 @@
-import { Headphones, Layers, Plus, Printer, Ruler, Speaker, UserPlus } from 'lucide-react'
+import {
+  Headphones,
+  Layers,
+  Plus,
+  Printer,
+  Redo2,
+  Ruler,
+  Speaker,
+  Undo2,
+  UserPlus,
+} from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import exampleLibrary from '../data/speakers.example.json'
 import { DEFAULT_OFFSET_MS } from './acoustics/acoustics'
-import type { Point, Room } from './acoustics/geometry'
+import { clampToRoom, type Point, type Room } from './acoustics/geometry'
 import { DelayPanel } from './components/DelayPanel'
 import { LibraryPanel } from './components/LibraryPanel'
 import { ListenerPanel } from './components/ListenerPanel'
@@ -13,6 +23,7 @@ import { RoomView, type ItemKind, type Selection } from './components/RoomView'
 import { SpeakerPanel } from './components/SpeakerPanel'
 import { WorkedSheet } from './components/WorkedSheet'
 import { delaysAtListener } from './model/delays'
+import { record, redo, startHistory, undo } from './model/history'
 import { buildLevelMap, LEVEL_BANDS } from './model/levelMap'
 import { suggestionFromRoom } from './model/listeningTest'
 import { mergeLibrary, parseLibrary, parseLibraryText, type SpeakerModel } from './model/library'
@@ -39,15 +50,39 @@ function startingLibrary(): SpeakerModel[] {
 
 type ImportMessage = { kind: 'ok'; text: string } | { kind: 'error'; errors: string[] } | null
 
+/** Everything undo and redo cover: the room and what is in it. */
+interface Plan {
+  room: Room
+  temperatureC: number
+  offsetMs: number
+  speakers: PlacedSpeaker[]
+  listeners: Listener[]
+}
+
+const START_PLAN: Plan = {
+  room: { widthM: 20, lengthM: 30 },
+  temperatureC: 20,
+  offsetMs: DEFAULT_OFFSET_MS,
+  speakers: [],
+  listeners: [],
+}
+
+/** Arrow keys move the selected item this far; with Shift, NUDGE_BIG_M. */
+const NUDGE_M = 0.1
+const NUDGE_BIG_M = 1
+
+/** True when the key press is meant for a text box or menu, not the room. */
+function isTyping(e: KeyboardEvent): boolean {
+  return (e.target as HTMLElement).closest('input, select, textarea') !== null
+}
+
 function App() {
-  const [room, setRoom] = useState<Room>({ widthM: 20, lengthM: 30 })
-  const [temperatureC, setTemperatureC] = useState(20)
-  const [offsetMs, setOffsetMs] = useState(DEFAULT_OFFSET_MS)
+  const [history, setHistory] = useState(() => startHistory(START_PLAN))
+  const plan = history.present
+  const { room, temperatureC, offsetMs, speakers, listeners } = plan
   const [models, setModels] = useState<SpeakerModel[]>(startingLibrary)
   const [chosenModelId, setChosenModelId] = useState(() => models[0].id)
   const [importMessage, setImportMessage] = useState<ImportMessage>(null)
-  const [speakers, setSpeakers] = useState<PlacedSpeaker[]>([])
-  const [listeners, setListeners] = useState<Listener[]>([])
   const [selection, setSelection] = useState<Selection | null>(null)
   // The listener shown in the results. Stays put while you select speakers.
   const [activeListenerId, setActiveListenerId] = useState<string | null>(null)
@@ -69,55 +104,88 @@ function App() {
   )
   const suggestion = activeListener ? suggestionFromRoom(levels, delays, activeListener.label) : null
 
+  /**
+   * Change the plan and record it for undo. Changes with the same group in
+   * quick succession (a drag, typing in one box) are one undo step.
+   */
+  function change(group: string | null, update: (p: Plan) => Plan) {
+    const now = Date.now()
+    setHistory((h) => record(h, update(h.present), group, now))
+  }
+
+  const setSpeakers = (group: string | null, update: (list: PlacedSpeaker[]) => PlacedSpeaker[]) =>
+    change(group, (p) => ({ ...p, speakers: update(p.speakers) }))
+  const setListeners = (group: string | null, update: (list: Listener[]) => Listener[]) =>
+    change(group, (p) => ({ ...p, listeners: update(p.listeners) }))
+
   function select(next: Selection | null) {
     setSelection(next)
     if (next?.kind === 'listener') setActiveListenerId(next.id)
   }
 
   function resizeRoom(changes: Partial<Room>) {
-    const next = { ...room, ...changes }
-    setRoom(next)
-    setSpeakers((list) => keepInsideRoom(list, next))
-    setListeners((list) => keepInsideRoom(list, next))
+    change('room', (p) => {
+      const next = { ...p.room, ...changes }
+      return {
+        ...p,
+        room: next,
+        speakers: keepInsideRoom(p.speakers, next),
+        listeners: keepInsideRoom(p.listeners, next),
+      }
+    })
   }
 
   function addSpeaker(role: SpeakerRole) {
     const model = models.find((m) => m.id === chosenModelId) ?? models[0]
     const speaker = createSpeaker(speakers, role, model, room, crypto.randomUUID())
-    setSpeakers([...speakers, speaker])
+    setSpeakers(null, (list) => [...list, speaker])
     select({ kind: 'speaker', id: speaker.id })
   }
 
   function addListener() {
     const listener = createListener(listeners, room, crypto.randomUUID())
-    setListeners([...listeners, listener])
+    setListeners(null, (list) => [...list, listener])
     select({ kind: 'listener', id: listener.id })
   }
 
-  function updateSpeaker(id: string, changes: Partial<PlacedSpeaker>) {
-    setSpeakers((list) => list.map((s) => (s.id === id ? { ...s, ...changes } : s)))
+  function updateSpeaker(id: string, changes: Partial<PlacedSpeaker>, group: string) {
+    setSpeakers(group, (list) => list.map((s) => (s.id === id ? { ...s, ...changes } : s)))
   }
 
-  function updateListener(id: string, changes: Partial<Listener>) {
-    setListeners((list) => list.map((l) => (l.id === id ? { ...l, ...changes } : l)))
+  function updateListener(id: string, changes: Partial<Listener>, group: string) {
+    setListeners(group, (list) => list.map((l) => (l.id === id ? { ...l, ...changes } : l)))
   }
+
+  /** The group for editing fields of one item: typing in one box is one undo step. */
+  const editGroup = (id: string, changes: object) => `edit:${id}:${Object.keys(changes).join(',')}`
 
   function setSpeakerModel(id: string, modelId: string) {
     const model = models.find((m) => m.id === modelId)
     if (!model) return
-    setSpeakers((list) => list.map((s) => (s.id === id ? changeModel(s, model) : s)))
+    setSpeakers(null, (list) => list.map((s) => (s.id === id ? changeModel(s, model) : s)))
   }
 
-  function move(kind: ItemKind, id: string, position: Point) {
-    if (kind === 'speaker') updateSpeaker(id, position)
-    else updateListener(id, position)
+  function move(kind: ItemKind, id: string, position: Point, group = `move:${id}`) {
+    if (kind === 'speaker') updateSpeaker(id, position, group)
+    else updateListener(id, position, group)
+  }
+
+  /** Move the selected item with the arrow keys, keeping it inside the room. */
+  function nudge(item: Selection, dx: number, dy: number) {
+    const current =
+      item.kind === 'speaker'
+        ? speakers.find((s) => s.id === item.id)
+        : listeners.find((l) => l.id === item.id)
+    if (!current) return
+    const p = clampToRoom({ x: current.x + dx, y: current.y + dy }, room)
+    move(item.kind, item.id, p, `nudge:${item.id}`)
   }
 
   function deleteItem(item: Selection) {
     if (item.kind === 'speaker') {
-      setSpeakers((list) => list.filter((s) => s.id !== item.id))
+      setSpeakers(null, (list) => list.filter((s) => s.id !== item.id))
     } else {
-      setListeners((list) => list.filter((l) => l.id !== item.id))
+      setListeners(null, (list) => list.filter((l) => l.id !== item.id))
       setActiveListenerId((current) => (current === item.id ? null : current))
     }
     setSelection(null)
@@ -139,7 +207,7 @@ function App() {
     const merged = mergeLibrary(models, result.models)
     setModels(merged)
     // Speakers whose model was replaced must still fit its power rating.
-    setSpeakers((list) =>
+    setSpeakers(null, (list) =>
       list.map((s) => {
         const m = merged.find((x) => x.id === s.modelId)
         return m ? changeModel(s, m) : s
@@ -152,18 +220,44 @@ function App() {
     })
   }
 
-  // Delete or Backspace removes the selected item, unless you are typing.
+  // Keyboard: undo/redo, Delete, and arrow keys to nudge. Text boxes keep their own keys.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (!selection || (e.key !== 'Delete' && e.key !== 'Backspace')) return
-      const target = e.target as HTMLElement
-      if (target.closest('input, select, textarea, button')) return
-      e.preventDefault()
-      deleteItem(selection)
+      if (isTyping(e)) return
+      const mod = e.ctrlKey || e.metaKey
+      const key = e.key.toLowerCase()
+      if (mod && key === 'z') {
+        e.preventDefault()
+        setHistory((h) => (e.shiftKey ? redo(h) : undo(h)))
+        return
+      }
+      if (mod && key === 'y') {
+        e.preventDefault()
+        setHistory(redo)
+        return
+      }
+      if (!selection) return
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        e.preventDefault()
+        deleteItem(selection)
+        return
+      }
+      const step = e.shiftKey ? NUDGE_BIG_M : NUDGE_M
+      const arrows: Record<string, [number, number]> = {
+        ArrowLeft: [-step, 0],
+        ArrowRight: [step, 0],
+        ArrowUp: [0, step], // up the screen is further along the room (y runs up)
+        ArrowDown: [0, -step],
+      }
+      const d = arrows[e.key]
+      if (d) {
+        e.preventDefault()
+        nudge(selection, d[0], d[1])
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [selection])
+  })
 
   return (
     <>
@@ -173,6 +267,24 @@ function App() {
             <Speaker size={24} aria-hidden="true" /> Speaker Planner
           </h1>
           <div className="toolbar-actions">
+            <button
+              type="button"
+              className="button"
+              disabled={history.past.length === 0}
+              onClick={() => setHistory(undo)}
+              title="Undo (Ctrl+Z)"
+            >
+              <Undo2 size={16} aria-hidden="true" /> Undo
+            </button>
+            <button
+              type="button"
+              className="button"
+              disabled={history.future.length === 0}
+              onClick={() => setHistory(redo)}
+              title="Redo (Ctrl+Shift+Z)"
+            >
+              <Redo2 size={16} aria-hidden="true" /> Redo
+            </button>
             <button type="button" className="button primary" onClick={() => addSpeaker('main')}>
               <Plus size={16} aria-hidden="true" /> Add main speaker
             </button>
@@ -218,7 +330,9 @@ function App() {
               <ListenerPanel
                 listener={selectedListener}
                 room={room}
-                onChange={(changes) => updateListener(selectedListener.id, changes)}
+                onChange={(changes) =>
+                  updateListener(selectedListener.id, changes, editGroup(selectedListener.id, changes))
+                }
                 onDelete={() => deleteItem({ kind: 'listener', id: selectedListener.id })}
               />
             ) : (
@@ -226,7 +340,10 @@ function App() {
                 speaker={selectedSpeaker}
                 models={models}
                 room={room}
-                onChange={(changes) => selectedSpeaker && updateSpeaker(selectedSpeaker.id, changes)}
+                onChange={(changes) =>
+                  selectedSpeaker &&
+                  updateSpeaker(selectedSpeaker.id, changes, editGroup(selectedSpeaker.id, changes))
+                }
                 onChangeModel={(modelId) =>
                   selectedSpeaker && setSpeakerModel(selectedSpeaker.id, modelId)
                 }
@@ -266,7 +383,7 @@ function App() {
                     min={MIN_TEMPERATURE_C}
                     max={MAX_TEMPERATURE_C}
                     decimals={1}
-                    onChange={setTemperatureC}
+                    onChange={(t) => change('temperature', (p) => ({ ...p, temperatureC: t }))}
                   />
                 </div>
               </div>
@@ -343,7 +460,7 @@ function App() {
               delays={delays}
               temperatureC={temperatureC}
               offsetMs={offsetMs}
-              onOffsetChange={setOffsetMs}
+              onOffsetChange={(o) => change('offset', (p) => ({ ...p, offsetMs: o }))}
             />
           </aside>
         </div>
