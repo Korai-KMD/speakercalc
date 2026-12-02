@@ -84,7 +84,7 @@ export function WavesPanel({
           checked={useDelays}
           onChange={(e) => onUseDelaysChange(e.target.checked)}
         />
-        Delay speakers wait their delay time
+        Delay speakers wait their delay setting
       </label>
       <p className="hint">
         Turn this off to see the problem delay times fix: the nearby speaker gets to the listener

@@ -16,6 +16,11 @@ export interface PlacedSpeaker {
   modelId: string
   /** Amplifier power in watts. More than 0, at most the model's continuous power. */
   powerW: number
+  /**
+   * The delay set on this speaker's signal, in ms, like the delay knob on a
+   * processor. Only delay speakers use it; it starts at 0 until set or aligned.
+   */
+  delayMs: number
   /** Metres across the room. */
   x: number
   /** Metres along the room. */
@@ -51,6 +56,7 @@ export function createSpeaker(
     role,
     modelId: model.id,
     powerW: model.powerContinuousW,
+    delayMs: 0,
     ...position,
   }
 }

@@ -79,6 +79,14 @@ Use only these formulas. Do not substitute others.
   **15 ms**, adjustable by the user. The delay is never negative: if the
   result is below 0 ms, use 0 ms, and the UI warns that the delay speaker is
   further from the listener than the main speakers.
+- **Delay settings and alignment:** each delay speaker stores its own delay
+  setting (`delayMs`, starts at 0). At a listener, its sound arrives
+  `gap = setting + dDelay/c×1000 − dMain/c×1000` ms after the stage sound.
+  Gap below 0: arrives first (wrong). 0 to 30 ms: fine (precedence window).
+  Over 30 ms: echo. "Align" moves the speaker the shortest way onto the line
+  from the nearest main to the listener (never closer than 1 m to the
+  listener), then sets the delay. Waves, the listening test and the sheet use
+  the stored setting.
 - **Amplifier power:** `powerW = 10^((targetSpl + headroom − sensitivity + 20·log10(distanceM)) / 10)`.
   Default headroom is **6 dB** (4× the power), shown separately on the sheet.
   **Power check:** each listener is covered by their nearest speaker; a

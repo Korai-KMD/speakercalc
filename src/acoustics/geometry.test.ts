@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clampToRoom, distance } from './geometry'
+import { clampToRoom, closestPointOnSegment, distance } from './geometry'
 
 describe('distance', () => {
   it('is 5 m across a 3 m by 4 m right triangle', () => {
@@ -27,5 +27,23 @@ describe('clampToRoom', () => {
   it('pulls a point past the walls back onto them', () => {
     expect(clampToRoom({ x: -3, y: 31 }, room)).toEqual({ x: 0, y: 30 })
     expect(clampToRoom({ x: 25, y: -1 }, room)).toEqual({ x: 20, y: 0 })
+  })
+})
+
+describe('closestPointOnSegment', () => {
+  const a = { x: 0, y: 0 }
+  const b = { x: 0, y: 10 }
+
+  it('drops a point straight onto the line', () => {
+    expect(closestPointOnSegment({ x: 4, y: 6 }, a, b)).toEqual({ x: 0, y: 6 })
+  })
+
+  it('stops at the ends of the line', () => {
+    expect(closestPointOnSegment({ x: 1, y: -5 }, a, b)).toEqual({ x: 0, y: 0 })
+    expect(closestPointOnSegment({ x: 1, y: 15 }, a, b)).toEqual({ x: 0, y: 10 })
+  })
+
+  it('can stop short of the far end', () => {
+    expect(closestPointOnSegment({ x: 1, y: 15 }, a, b, 0.9)).toEqual({ x: 0, y: 9 })
   })
 })

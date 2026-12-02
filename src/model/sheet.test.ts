@@ -13,6 +13,7 @@ const speakerAt = (label: string, role: SpeakerRole, x: number, y: number): Plac
   role,
   modelId: 'example-12-two-way', // 97 dB sensitivity
   powerW: 100,
+  delayMs: 0,
   x,
   y,
 })
@@ -130,5 +131,20 @@ describe('buildWorkedSheet', () => {
     expect(p.steps.join('\n')).toContain('10^((95 + 6 − 97 + 18.06) ÷ 10)')
     // 10^2.206 = 160.7 W, more than the 100 W it is set to.
     expect(p.answer).toBe('161 W needed. Set to 100 W: too low. Rated 300 W.')
+  })
+
+  it('checks the delay set on each delay speaker and warns when it is wrong', () => {
+    const sheet = buildWorkedSheet({
+      speakers: [speakerAt('Main', 'main', 10, 0), speakerAt('D1', 'delay', 10, 15)], // set to 0 ms
+      listeners: [listener],
+      models,
+      temperatureC: 20,
+      offsetMs: 15,
+      targetDb: 95,
+      headroomDb: 6,
+    })
+    const delay = sheet.listeners[0].delays[0]
+    expect(delay.steps.join('\n')).toContain('Set on D1: 0.0 ms')
+    expect(delay.warning).toContain('needs 58.7 ms')
   })
 })

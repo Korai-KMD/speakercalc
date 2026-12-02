@@ -68,6 +68,17 @@ export function SpeakerPanel({ speaker, models, room, onChange, onChangeModel, o
         </div>
       </div>
       {model && <p className="hint">This model is rated to {model.powerContinuousW} W.</p>}
+      {speaker.role === 'delay' && (
+        <NumberField
+          label="Delay setting (ms)"
+          value={speaker.delayMs}
+          min={0}
+          max={500}
+          step={0.1}
+          decimals={1}
+          onChange={(delayMs) => onChange({ delayMs })}
+        />
+      )}
       <div className="field-row">
         <NumberField
           label="Across, x (m)"

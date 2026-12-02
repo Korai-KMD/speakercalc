@@ -846,3 +846,13 @@ select:focus-visible {
   font-size: 1rem;
   margin: 1rem 0 0.4rem;
 }
+
+/* Delay alignment buttons */
+.delay-row .button.small {
+  margin-top: 0.4rem;
+}
+
+.delay-row + .hint,
+.panel > .button + .delay-row {
+  margin-top: 0.75rem;
+}

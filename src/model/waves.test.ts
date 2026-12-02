@@ -15,31 +15,38 @@ const speakerAt = (label: string, role: SpeakerRole, x: number, y: number): Plac
   role,
   modelId: 'example-12-two-way', // 97 dB
   powerW: 100,
+  delayMs: 0,
   x,
   y,
 })
 // Exercise 4 laid out in a room: main 20 m from the listener, delay speaker 5 m.
 const listener: Listener = { id: 'l', label: 'L1', x: 10, y: 20 }
 const main = speakerAt('Main', 'main', 10, 0)
-const delay = speakerAt('Delay', 'delay', 10, 15)
+const unset = speakerAt('Delay', 'delay', 10, 15)
+// The delay speaker with the delay this listener needs set on it.
+const needed = delaysAtListener(listener, [main, unset], 20, 15).rows[0].delayMs
+const delay = { ...unset, delayMs: needed }
 const speakers = [main, delay]
 const c = speedOfSound(20)
-const delays = delaysAtListener(listener, speakers, 20, 15)
 
 describe('emitTimes', () => {
-  it('fires mains at 0 and delay speakers after their delay', () => {
-    const t = emitTimes(speakers, delays, true)
+  it('fires mains at 0 and delay speakers after the delay set on them', () => {
+    const t = emitTimes(speakers, true)
     expect(t.get('Main')).toBe(0)
-    expect(t.get('Delay')).toBeCloseTo(delays.rows[0].delayMs, 6)
+    expect(t.get('Delay')).toBeCloseTo(needed, 6)
   })
 
   it('fires everything at 0 when delays are off', () => {
-    expect(emitTimes(speakers, delays, false).get('Delay')).toBe(0)
+    expect(emitTimes(speakers, false).get('Delay')).toBe(0)
+  })
+
+  it('ignores a delay setting on a main speaker', () => {
+    expect(emitTimes([{ ...main, delayMs: 40 }], true).get('Main')).toBe(0)
   })
 })
 
 describe('ringsAt', () => {
-  const emit = emitTimes(speakers, delays, true)
+  const emit = emitTimes(speakers, true)
 
   it('grows at the speed of sound: 10 ms after firing, the ring is c × 0.01 m wide', () => {
     const ring = ringsAt(10, speakers, models, emit, c).find((r) => r.speaker.id === 'Main')
@@ -68,7 +75,7 @@ describe('strengthOf', () => {
 
 describe('arrivals', () => {
   it('with delays on, the main arrives first and the delay speaker exactly the offset later', () => {
-    const list = arrivals(listener, speakers, models, emitTimes(speakers, delays, true), c)
+    const list = arrivals(listener, speakers, models, emitTimes(speakers, true), c)
     expect(list.map((a) => a.speaker.id)).toEqual(['Main', 'Delay'])
     expect(list[1].arrivalMs - list[0].arrivalMs).toBeCloseTo(15, 6)
     // The delay speaker's clap arrives at the exercise 4 delay plus its own 5 m of travel.
@@ -79,7 +86,7 @@ describe('arrivals', () => {
   })
 
   it('with delays off, the nearby delay speaker arrives first: the echo problem', () => {
-    const list = arrivals(listener, speakers, models, emitTimes(speakers, delays, false), c)
+    const list = arrivals(listener, speakers, models, emitTimes(speakers, false), c)
     expect(list[0].speaker.id).toBe('Delay')
   })
 })

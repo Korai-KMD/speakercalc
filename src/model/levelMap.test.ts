@@ -13,6 +13,7 @@ const speaker: PlacedSpeaker = {
   role: 'main',
   modelId: 'example-12-two-way',
   powerW: 100,
+  delayMs: 0,
   x: 10,
   y: 0,
 }

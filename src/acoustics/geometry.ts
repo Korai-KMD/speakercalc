@@ -31,3 +31,16 @@ export function clampToRoom(p: Point, room: Room): Point {
 export function distance(a: Point, b: Point): number {
   return Math.hypot(b.x - a.x, b.y - a.y)
 }
+
+/**
+ * The point on the straight line from a to b that is nearest to p. `maxT`
+ * (0 to 1) stops it short of b: 1 allows b itself, 0.9 stops 10% before it.
+ */
+export function closestPointOnSegment(p: Point, a: Point, b: Point, maxT = 1): Point {
+  const dx = b.x - a.x
+  const dy = b.y - a.y
+  const lengthSq = dx * dx + dy * dy
+  if (lengthSq === 0) return { x: a.x, y: a.y }
+  const t = Math.min(Math.max(((p.x - a.x) * dx + (p.y - a.y) * dy) / lengthSq, 0), maxT)
+  return { x: a.x + t * dx, y: a.y + t * dy }
+}

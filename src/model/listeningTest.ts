@@ -23,9 +23,11 @@ export interface RoomSuggestion extends DemoSettings {
 const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi)
 
 /**
- * The delay and level difference a listener in the room actually gets from
- * the first usable delay speaker and the nearest main speaker, so the test
- * can play what that seat would hear. Null if the room has no such pair.
+ * What a listener in the room actually hears from the first delay speaker in
+ * front of them and the nearest main speaker: how long after the stage sound
+ * the delay speaker's sound arrives (with the delay set on it), and how much
+ * louder or quieter it is. The test can then play that seat. Null if the room
+ * has no such pair.
  */
 export function suggestionFromRoom(
   levels: ListenerLevels | null,
@@ -38,9 +40,10 @@ export function suggestionFromRoom(
   const mainDb = levels.rows.find((r) => r.speaker.id === delays.main?.id)?.splDb
   const delayDb = levels.rows.find((r) => r.speaker.id === row.speaker.id)?.splDb
   if (mainDb == null || delayDb == null) return null
+  const early = row.gapMs < 0 ? ' (it arrives first, which this test can only play as 0 ms)' : ''
   return {
-    delayMs: clamp(row.delayMs, 0, DEMO_MAX_DELAY_MS),
+    delayMs: clamp(row.gapMs, 0, DEMO_MAX_DELAY_MS),
     levelDiffDb: clamp(delayDb - mainDb, DEMO_MIN_LEVEL_DB, DEMO_MAX_LEVEL_DB),
-    description: `${row.speaker.label} against ${delays.main.label}, heard at ${listenerLabel}`,
+    description: `${row.speaker.label} against ${delays.main.label}, heard at ${listenerLabel}, with ${row.speaker.label} set to ${row.settingMs.toFixed(1)} ms${early}`,
   }
 }

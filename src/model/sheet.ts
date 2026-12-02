@@ -159,8 +159,20 @@ export function buildWorkedSheet(input: SheetInput): WorkedSheet {
           ],
           answer: ms1(r.delayMs),
         }
+        const verdict = {
+          ok: 'heard as one sound from the stage',
+          early: 'arrives before the stage, so the sound seems to come from this speaker',
+          echo: 'too late: heard as an echo',
+        }[r.timing]
+        const gap = r.gapMs.toFixed(1)
+        work.steps.push(
+          `Set on ${r.speaker.label}: ${r.settingMs.toFixed(1)} ms, so it arrives ${gap} ms after the stage sound (${verdict})`,
+        )
+        if (r.timing !== 'ok') {
+          work.warning = `${r.speaker.label} is set to ${r.settingMs.toFixed(1)} ms but needs ${r.delayMs.toFixed(1)} ms for ${listener.label}.`
+        }
         if (r.behindMain) {
-          work.steps = work.steps.slice(0, 1)
+          work.steps = [work.steps[0]]
           work.warning = `${r.speaker.label} is further from ${listener.label} than the main speaker, so it needs no delay here. Set to 0 ms (the delay is never negative).`
         }
         return work

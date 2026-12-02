@@ -95,6 +95,7 @@ export function WorkedSheet({ room, speakers, listeners, objects, models, temper
                 <th>Sensitivity (1 W / 1 m)</th>
                 <th>Power</th>
                 <th>Rated power</th>
+                <th>Delay setting</th>
                 <th>x</th>
                 <th>y</th>
               </tr>
@@ -110,6 +111,7 @@ export function WorkedSheet({ room, speakers, listeners, objects, models, temper
                     <td>{model ? `${model.sensitivityDb} dB` : '—'}</td>
                     <td>{Math.round(s.powerW)} W</td>
                     <td>{model ? `${model.powerContinuousW} W` : '—'}</td>
+                    <td>{s.role === 'delay' ? `${s.delayMs.toFixed(1)} ms` : '—'}</td>
                     <td>{s.x.toFixed(2)} m</td>
                     <td>{s.y.toFixed(2)} m</td>
                   </tr>

@@ -1,5 +1,5 @@
-import { AlertTriangle, Timer } from 'lucide-react'
-import type { ListenerDelays } from '../model/delays'
+import { AlertTriangle, CheckCircle2, Crosshair, Timer } from 'lucide-react'
+import { PRECEDENCE_WINDOW_MS, type DelayRow, type ListenerDelays } from '../model/delays'
 import type { Listener } from '../model/listeners'
 import { NumberField } from './NumberField'
 
@@ -9,13 +9,47 @@ interface Props {
   temperatureC: number
   offsetMs: number
   onOffsetChange: (offsetMs: number) => void
+  /** Move a delay speaker into line with the main speaker and set its delay. */
+  onAlign: (speakerId: string) => void
+  /** Set every delay speaker's delay for this listener, without moving them. */
+  onSetAll: () => void
 }
 
 export const MIN_OFFSET_MS = 0
 export const MAX_OFFSET_MS = 50
 
-/** Delay time for each delay speaker at the active listener, with the working shown. */
-export function DelayPanel({ listener, delays, temperatureC, offsetMs, onOffsetChange }: Props) {
+function TimingCheck({ row }: { row: DelayRow }) {
+  const gap = row.gapMs.toFixed(1)
+  if (row.timing === 'ok') {
+    return (
+      <p className="status-ok">
+        <CheckCircle2 size={16} aria-hidden="true" /> Set to {row.settingMs.toFixed(1)} ms: arrives{' '}
+        {gap} ms after the stage. Heard as one sound from the stage.
+      </p>
+    )
+  }
+  return (
+    <p className="status-warn">
+      <AlertTriangle size={16} aria-hidden="true" />
+      {row.timing === 'early'
+        ? `Set to ${row.settingMs.toFixed(1)} ms: arrives ${Math.abs(row.gapMs).toFixed(1)} ms before the stage, so the sound seems to come from ${row.speaker.label}.`
+        : `Set to ${row.settingMs.toFixed(1)} ms: arrives ${gap} ms after the stage, more than ${PRECEDENCE_WINDOW_MS} ms, so it is heard as an echo.`}
+    </p>
+  )
+}
+
+/** Delay time for each delay speaker at the active listener, with the working and alignment. */
+export function DelayPanel({
+  listener,
+  delays,
+  temperatureC,
+  offsetMs,
+  onOffsetChange,
+  onAlign,
+  onSetAll,
+}: Props) {
+  const canAlign = Boolean(listener && delays?.main && delays.rows.length > 0)
+
   return (
     <section className="panel">
       <h2>
@@ -37,10 +71,18 @@ export function DelayPanel({ listener, delays, temperatureC, offsetMs, onOffsetC
           )}
           {delays.problem && <p className="hint">{delays.problem}</p>}
 
+          {canAlign && (
+            <button type="button" className="button" onClick={onSetAll}>
+              <Timer size={16} aria-hidden="true" /> Set all delays for {listener.label}
+            </button>
+          )}
+
           {delays.rows.map((r) => (
             <div key={r.speaker.id} className="delay-row">
               <div className="delay-head">
-                <strong>{r.speaker.label}</strong>
+                <strong>
+                  {r.speaker.label} <span className="library-detail">needs</span>
+                </strong>
                 <span className="result-medium">{r.delayMs.toFixed(1)} ms</span>
               </div>
               {r.behindMain ? (
@@ -48,17 +90,36 @@ export function DelayPanel({ listener, delays, temperatureC, offsetMs, onOffsetC
                   <AlertTriangle size={16} aria-hidden="true" />
                   {r.speaker.label} is further from {listener.label} ({r.delayDistanceM.toFixed(2)} m)
                   than the main speaker ({delays.mainDistanceM?.toFixed(2)} m). It does not need a
-                  delay here, so it is set to 0 ms. Check where it is placed.
+                  delay here, so it is set to 0 ms. Align it to move it in front of {listener.label}.
                 </p>
               ) : (
-                <p className="working">
-                  ({delays.mainDistanceM?.toFixed(2)} m − {r.delayDistanceM.toFixed(2)} m) ÷{' '}
-                  {delays.speedMps.toFixed(1)} m/s × 1000 = {r.travelMs.toFixed(1)} ms, plus the{' '}
-                  {offsetMs} ms offset
-                </p>
+                <>
+                  <p className="working">
+                    ({delays.mainDistanceM?.toFixed(2)} m − {r.delayDistanceM.toFixed(2)} m) ÷{' '}
+                    {delays.speedMps.toFixed(1)} m/s × 1000 = {r.travelMs.toFixed(1)} ms, plus the{' '}
+                    {offsetMs} ms offset
+                  </p>
+                  <TimingCheck row={r} />
+                </>
               )}
+              <button
+                type="button"
+                className="button small"
+                onClick={() => onAlign(r.speaker.id)}
+                title={`Move ${r.speaker.label} onto the line from ${delays.main?.label} to ${listener.label}, then set its delay`}
+              >
+                <Crosshair size={14} aria-hidden="true" /> Align {r.speaker.label} to{' '}
+                {listener.label}
+              </button>
             </div>
           ))}
+          {canAlign && (
+            <p className="hint">
+              Align moves the speaker onto the straight line from {delays.main?.label} to{' '}
+              {listener.label} (so its sound comes from the same direction as the stage) and sets its
+              delay (so it arrives {offsetMs} ms after the stage). Ctrl+Z undoes it.
+            </p>
+          )}
         </>
       )}
 

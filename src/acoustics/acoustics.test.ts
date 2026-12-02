@@ -10,6 +10,7 @@ import {
   powerForIncrease,
   speedOfSound,
   splAtDistance,
+  travelTimeMs,
   TWICE_AS_LOUD_DB,
 } from './acoustics'
 
@@ -207,5 +208,16 @@ describe('dbToAmplitude (audio gain for the listening test)', () => {
   it('doubles the amplitude for about +6 dB, and is 10 times for +20 dB', () => {
     expectWithin(dbToAmplitude(6.0206), 2, 0.0001)
     expectWithin(dbToAmplitude(20), 10, 0.0001)
+  })
+})
+
+describe('travel time', () => {
+  it('matches the travel part of exercise 4: 15 m at 20 °C is the delay minus the offset', () => {
+    const c = getCase('exercise-4')
+    expectWithin(
+      travelTimeMs(15, 20) + num(c.inputs, 'offsetMs', c.id),
+      num(c.expected, 'delayMs', c.id),
+      tolerance.ms,
+    )
   })
 })

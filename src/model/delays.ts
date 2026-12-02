@@ -3,9 +3,24 @@
  * functions only; the formula itself lives in src/acoustics.
  */
 import { distance } from '../acoustics/geometry'
-import { delayTime, speedOfSound } from '../acoustics/acoustics'
+import { delayTime, speedOfSound, travelTimeMs } from '../acoustics/acoustics'
 import type { Listener } from './listeners'
 import type { PlacedSpeaker } from './speakers'
+
+/**
+ * Sounds from two speakers less than this far apart (in ms) are heard as one
+ * sound, placed where the first one came from (precedence effect). Further
+ * apart, the second is heard as an echo. docs/acoustics.md: "about 30 ms".
+ */
+export const PRECEDENCE_WINDOW_MS = 30
+
+/**
+ * How the speaker's delay setting works out at this listener:
+ * - 'early': it arrives before the stage sound, so the sound seems to come from it.
+ * - 'ok': it arrives after the stage, inside the precedence window.
+ * - 'echo': it arrives so late that it is heard as an echo.
+ */
+export type TimingStatus = 'early' | 'ok' | 'echo'
 
 export interface DelayRow {
   speaker: PlacedSpeaker
@@ -17,6 +32,14 @@ export interface DelayRow {
   delayMs: number
   /** True when this delay speaker is further from the listener than the main speaker. */
   behindMain: boolean
+  /** The delay currently set on the speaker, in ms. */
+  settingMs: number
+  /**
+   * With that setting, how long after the stage sound this speaker's sound
+   * arrives, in ms. Negative means it arrives first.
+   */
+  gapMs: number
+  timing: TimingStatus
 }
 
 export interface ListenerDelays {
@@ -61,12 +84,19 @@ export function delaysAtListener(
 
   const rows = delays.map((speaker): DelayRow => {
     const delayDistanceM = distance(listener, speaker)
+    const gapMs =
+      speaker.delayMs +
+      travelTimeMs(delayDistanceM, temperatureC) -
+      travelTimeMs(mainDistanceM, temperatureC)
     return {
       speaker,
       delayDistanceM,
       travelMs: delayTime(mainDistanceM, delayDistanceM, temperatureC, 0),
       delayMs: delayTime(mainDistanceM, delayDistanceM, temperatureC, offsetMs),
       behindMain: delayDistanceM > mainDistanceM,
+      settingMs: speaker.delayMs,
+      gapMs,
+      timing: gapMs < 0 ? 'early' : gapMs > PRECEDENCE_WINDOW_MS ? 'echo' : 'ok',
     }
   })
 

@@ -18,6 +18,7 @@ const speaker = (label: string, x = 1, y = 1): PlacedSpeaker => ({
   role: 'main',
   modelId: ex12.id,
   powerW: 100,
+  delayMs: 0,
   x,
   y,
 })
@@ -41,6 +42,7 @@ describe('createSpeaker', () => {
       role: 'delay',
       modelId: exC4.id,
       powerW: 60,
+      delayMs: 0,
       x: 10,
       y: 15,
     })

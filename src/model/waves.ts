@@ -5,7 +5,6 @@
  */
 import { splAtDistance } from '../acoustics/acoustics'
 import { distance, type Room } from '../acoustics/geometry'
-import type { ListenerDelays } from './delays'
 import type { SpeakerModel } from './library'
 import type { Listener } from './listeners'
 import type { PlacedSpeaker } from './speakers'
@@ -34,20 +33,16 @@ export interface Arrival {
 
 /**
  * When each speaker fires, in ms after the signal starts. Main speakers fire
- * at 0. Delay speakers fire after their delay time for the chosen listener,
- * or at 0 when delays are switched off (or there is no listener).
+ * at 0. Delay speakers fire after the delay set on them, or at 0 when delays
+ * are switched off.
  */
 export function emitTimes(
   speakers: readonly PlacedSpeaker[],
-  delays: ListenerDelays | null,
   useDelays: boolean,
 ): Map<string, number> {
-  const times = new Map<string, number>()
-  for (const s of speakers) {
-    const row = delays?.rows.find((r) => r.speaker.id === s.id)
-    times.set(s.id, useDelays && row ? row.delayMs : 0)
-  }
-  return times
+  return new Map(
+    speakers.map((s) => [s.id, useDelays && s.role === 'delay' ? s.delayMs : 0]),
+  )
 }
 
 /** 0 to 1: how strong a level looks on screen. */

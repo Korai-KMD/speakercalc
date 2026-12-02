@@ -10,6 +10,7 @@ const speakerAt = (label: string, role: SpeakerRole, x: number, y: number): Plac
   role,
   modelId: 'example-12-two-way',
   powerW: 100,
+  delayMs: 0,
   x,
   y,
 })
@@ -94,5 +95,30 @@ describe('delaysAtListener', () => {
     const result = delaysAtListener(listener, [speakerAt('Main', 'main', 10, 0)], 20, 15)
     expect(result.rows).toHaveLength(0)
     expect(result.problem).toContain('no delay speakers')
+  })
+
+  describe('checking the delay set on the speaker', () => {
+    const at = (delayMs: number) =>
+      delaysAtListener(
+        listener,
+        [speakerAt('Main', 'main', 10, 0), { ...speakerAt('D', 'delay', 10, 15), delayMs }],
+        20,
+        15,
+      ).rows[0]
+
+    it('with the needed delay set, arrives exactly the offset after the stage', () => {
+      const needed = at(0).delayMs
+      const row = at(needed)
+      expect(row.gapMs).toBeCloseTo(15, 6)
+      expect(row.timing).toBe('ok')
+    })
+
+    it('with no delay set, arrives before the stage', () => {
+      expect(at(0).timing).toBe('early')
+    })
+
+    it('with far too much delay, is an echo', () => {
+      expect(at(120).timing).toBe('echo')
+    })
   })
 })

@@ -28,6 +28,7 @@ import { SpeakerPanel } from './components/SpeakerPanel'
 import { WavesLayer } from './components/WavesLayer'
 import { WavesPanel } from './components/WavesPanel'
 import { WorkedSheet } from './components/WorkedSheet'
+import { alignInLineAndTime, setAllDelays } from './model/align'
 import { delaysAtListener } from './model/delays'
 import { record, redo, startHistory, undo } from './model/history'
 import { buildLevelMap, LEVEL_BANDS } from './model/levelMap'
@@ -129,7 +130,7 @@ function App() {
     [showLevelMap, room, speakers, models],
   )
   const speedMps = speedOfSound(temperatureC)
-  const emit = emitTimes(speakers, delays, wavesUseDelays)
+  const emit = emitTimes(speakers, wavesUseDelays)
   const listenerArrivals = activeListener
     ? arrivals(activeListener, speakers, models, emit, speedMps)
     : []
@@ -227,6 +228,20 @@ function App() {
     if (!current) return
     const p = clampToRoom({ x: current.x + dx, y: current.y + dy }, room)
     move(item.kind, item.id, p, `nudge:${item.id}`)
+  }
+
+  /** Move a delay speaker into line with the nearest main and set its delay, for the active listener. */
+  function alignSpeaker(id: string) {
+    const main = delays?.main
+    const speaker = speakers.find((s) => s.id === id)
+    if (!activeListener || !main || !speaker) return
+    const aligned = alignInLineAndTime(speaker, main, activeListener, temperatureC, offsetMs)
+    updateSpeaker(id, aligned, `align:${id}`)
+    select({ kind: 'speaker', id })
+  }
+
+  function setDelaysForListener() {
+    if (delays) setSpeakers(null, (list) => setAllDelays(list, delays))
   }
 
   function deleteItem(item: Selection) {
@@ -580,6 +595,8 @@ function App() {
               temperatureC={temperatureC}
               offsetMs={offsetMs}
               onOffsetChange={(o) => change('offset', (p) => ({ ...p, offsetMs: o }))}
+              onAlign={alignSpeaker}
+              onSetAll={setDelaysForListener}
             />
             <PowerPanel
               rows={powerRows}
