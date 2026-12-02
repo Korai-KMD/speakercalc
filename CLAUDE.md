@@ -25,6 +25,8 @@ can check every answer.
 - The PDF comes from the browser's print dialog and a print stylesheet.
 - Icons come from `lucide-react`. Do not add another icon library, and
   do not use emoji as icons.
+- The 3D view uses `three` (three.js, added with the user's OK). It is
+  loaded only when the 3D view is opened. Use it only for the 3D view.
 - Ask before adding any new dependency.
 
 ## Where code goes
@@ -134,7 +136,7 @@ Use only these formulas. Do not substitute others.
   lines through the air in 3D. The floor is flat. (In scope since the user
   chose "real 3D sound"; see "Heights" in the acoustics rules.)
 - Objects in the room (stage, bar and so on) are drawn only. They do not
-  block or absorb sound.
+  block or absorb sound. Their height is only used to draw the 3D view.
 - The printed sheet lists these assumptions.
 - If asked to build anything on this list, say it is out of scope under
   CLAUDE.md and stop. Only build it if I explicitly change the scope and

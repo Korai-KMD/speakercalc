@@ -1,4 +1,5 @@
 import {
+  Box,
   Headphones,
   Layers,
   Plus,
@@ -11,7 +12,7 @@ import {
   UserPlus,
   Waves,
 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import exampleLibrary from '../data/speakers.example.json'
 import { DEFAULT_OFFSET_MS, speedOfSound } from './acoustics/acoustics'
 import { clampToRoom, type Point, type Room } from './acoustics/geometry'
@@ -52,6 +53,9 @@ import {
   type SpeakerRole,
 } from './model/speakers'
 import { arrivals, emitTimes } from './model/waves'
+
+/** The 3D view and its library are only downloaded the first time it is opened. */
+const Room3D = lazy(() => import('./components/Room3D'))
 
 const MIN_ROOM_M = 1
 const MAX_ROOM_M = 200
@@ -128,6 +132,7 @@ function App() {
   const [showLevelMap, setShowLevelMap] = useState(false)
   const [showListeningTest, setShowListeningTest] = useState(false)
   const [showWaves, setShowWaves] = useState(false)
+  const [show3d, setShow3d] = useState(false)
   const [wavesPlaying, setWavesPlaying] = useState(false)
   const [slowdown, setSlowdown] = useState(100)
   const [wavesUseDelays, setWavesUseDelays] = useState(true)
@@ -433,6 +438,14 @@ function App() {
             >
               <Waves size={16} aria-hidden="true" /> Sound waves
             </button>
+            <button
+              type="button"
+              className="button"
+              aria-pressed={show3d}
+              onClick={() => setShow3d(!show3d)}
+            >
+              <Box size={16} aria-hidden="true" /> 3D view
+            </button>
             <button type="button" className="button" onClick={() => window.print()}>
               <Printer size={16} aria-hidden="true" /> Print worked sheet
             </button>
@@ -543,34 +556,54 @@ function App() {
                 </div>
               </div>
 
-              <RoomView
-                room={room}
-                speakers={speakers}
-                listeners={listeners}
-                objects={objects}
-                models={models}
-                selection={selection}
-                activeListenerId={activeListenerId}
-                levelMap={levelMap}
-                overlay={
-                  showWaves ? (
-                    <WavesLayer
-                      room={room}
-                      speakers={audible}
-                      listeners={listeners}
-                      models={models}
-                      emit={emit}
-                      speedMps={speedMps}
-                      slowdown={slowdown}
-                      playing={wavesPlaying}
-                      restartKey={wavesRestart}
-                    />
-                  ) : null
-                }
-                onAutoAlign={autoAlign}
-                onSelect={select}
-                onMove={move}
-              />
+              {show3d ? (
+                <Suspense fallback={<p className="hint">Loading the 3D view…</p>}>
+                  <Room3D
+                    room={room}
+                    speakers={speakers}
+                    listeners={listeners}
+                    objects={objects}
+                    selection={selection}
+                    activeListenerId={activeListenerId}
+                    onSelect={select}
+                  />
+                  {(showLevelMap || showWaves) && (
+                    <p className="hint">
+                      The level map and sound waves show in the flat view. Click “3D view” again to
+                      go back to it.
+                    </p>
+                  )}
+                </Suspense>
+              ) : (
+                <RoomView
+                  room={room}
+                  speakers={speakers}
+                  listeners={listeners}
+                  objects={objects}
+                  models={models}
+                  selection={selection}
+                  activeListenerId={activeListenerId}
+                  levelMap={levelMap}
+                  overlay={
+                    showWaves ? (
+                      <WavesLayer
+                        room={room}
+                        speakers={audible}
+                        listeners={listeners}
+                        models={models}
+                        emit={emit}
+                        speedMps={speedMps}
+                        slowdown={slowdown}
+                        playing={wavesPlaying}
+                        restartKey={wavesRestart}
+                      />
+                    ) : null
+                  }
+                  onAutoAlign={autoAlign}
+                  onSelect={select}
+                  onMove={move}
+                />
+              )}
 
               {speakers.length === 0 && (
                 <p className="hint">The room is empty. Use “Add main speaker” to place your first one.</p>

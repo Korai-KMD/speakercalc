@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { createObject, keepObjectInside, nextObjectLabel, type RoomObject } from './objects'
+import {
+  createObject,
+  DEFAULT_OBJECT_HEIGHT_M,
+  keepObjectInside,
+  nextObjectLabel,
+  type RoomObject,
+} from './objects'
 
 const room = { widthM: 20, lengthM: 30, heightM: 8 }
 const obj = (x: number, y: number, widthM = 4, lengthM = 2): RoomObject => ({
@@ -9,6 +15,7 @@ const obj = (x: number, y: number, widthM = 4, lengthM = 2): RoomObject => ({
   y,
   widthM,
   lengthM,
+  heightM: 1,
 })
 
 describe('nextObjectLabel', () => {
@@ -27,7 +34,13 @@ describe('createObject', () => {
       y: 2,
       widthM: 8,
       lengthM: 4,
+      heightM: DEFAULT_OBJECT_HEIGHT_M,
     })
+  })
+
+  it('is never taller than the ceiling', () => {
+    const tall = { ...obj(5, 5), heightM: 12 }
+    expect(keepObjectInside(tall, room).heightM).toBe(room.heightM)
   })
 
   it('makes the stage fit a small room', () => {

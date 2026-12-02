@@ -15,7 +15,12 @@ export interface RoomObject {
   widthM: number
   /** Size along the room, in metres. */
   lengthM: number
+  /** How tall it is, in metres. Only used for drawing the 3D view. */
+  heightM: number
 }
+
+/** New objects start 1 m tall (a typical stage or bar). */
+export const DEFAULT_OBJECT_HEIGHT_M = 1
 
 /** Suggested names in the label box. */
 export const OBJECT_SUGGESTIONS = ['Stage', 'Bar', 'Mixing desk', 'Seating', 'Dance floor', 'Door']
@@ -29,16 +34,25 @@ export function nextObjectLabel(objects: readonly RoomObject[]): string {
 }
 
 /**
- * The object resized to fit in the room if it is too big, then moved so the
- * whole rectangle is inside the walls.
+ * The object resized to fit in the room if it is too big (or too tall for
+ * the ceiling), then moved so the whole rectangle is inside the walls.
  */
 export function keepObjectInside(obj: RoomObject, room: Room): RoomObject {
   const widthM = Math.min(obj.widthM, room.widthM)
   const lengthM = Math.min(obj.lengthM, room.lengthM)
+  const heightM = Math.min(obj.heightM, room.heightM)
   const x = Math.min(Math.max(obj.x, widthM / 2), room.widthM - widthM / 2)
   const y = Math.min(Math.max(obj.y, lengthM / 2), room.lengthM - lengthM / 2)
-  if (x === obj.x && y === obj.y && widthM === obj.widthM && lengthM === obj.lengthM) return obj
-  return { ...obj, x, y, widthM, lengthM }
+  if (
+    x === obj.x &&
+    y === obj.y &&
+    widthM === obj.widthM &&
+    lengthM === obj.lengthM &&
+    heightM === obj.heightM
+  ) {
+    return obj
+  }
+  return { ...obj, x, y, widthM, lengthM, heightM }
 }
 
 /**
@@ -55,6 +69,7 @@ export function createObject(objects: readonly RoomObject[], room: Room, id: str
     label,
     widthM,
     lengthM,
+    heightM: DEFAULT_OBJECT_HEIGHT_M,
     x: room.widthM / 2,
     y: isStage ? lengthM / 2 : room.lengthM / 2,
   }

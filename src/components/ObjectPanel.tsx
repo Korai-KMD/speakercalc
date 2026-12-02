@@ -51,6 +51,14 @@ export function ObjectPanel({ object, room, onChange, onDelete }: Props) {
           step={0.5}
           onChange={(lengthM) => onChange({ lengthM })}
         />
+        <NumberField
+          label="Height (m)"
+          value={object.heightM}
+          min={0.1}
+          max={room.heightM}
+          step={0.1}
+          onChange={(heightM) => onChange({ heightM })}
+        />
       </div>
       <div className="field-row">
         <NumberField

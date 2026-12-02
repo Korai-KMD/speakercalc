@@ -1,0 +1,375 @@
+import { RotateCcw } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import * as THREE from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js'
+import type { Point3, Room } from '../acoustics/geometry'
+import { linkedMain } from '../model/links'
+import type { Listener } from '../model/listeners'
+import type { RoomObject } from '../model/objects'
+import type { PlacedSpeaker } from '../model/speakers'
+import { defaultCamera, gridStepFor, markerScale, roomCentre, toWorld } from '../model/view3d'
+import type { Selection } from './RoomView'
+
+interface Props {
+  room: Room
+  speakers: readonly PlacedSpeaker[]
+  listeners: readonly Listener[]
+  objects: readonly RoomObject[]
+  selection: Selection | null
+  activeListenerId: string | null
+  onSelect: (selection: Selection | null) => void
+}
+
+/** Everything that lives as long as the view: set up once, torn down on close. */
+interface Stage {
+  renderer: THREE.WebGLRenderer
+  labels: CSS2DRenderer
+  scene: THREE.Scene
+  camera: THREE.PerspectiveCamera
+  controls: OrbitControls
+  render: () => void
+}
+
+/** A pointer that moved less than this (pixels) between press and release was a click, not a spin. */
+const CLICK_SLOP_PX = 4
+
+/** The app's colours, read from the CSS variables so light and dark mode match the flat view. */
+function readColours() {
+  const css = getComputedStyle(document.documentElement)
+  const get = (name: string) => css.getPropertyValue(name).trim()
+  return {
+    background: get('--panel'),
+    floor: get('--floor'),
+    grid: get('--grid'),
+    wall: get('--wall'),
+    main: get('--main'),
+    delay: get('--delay'),
+    listener: get('--listener'),
+    object: get('--muted'),
+    accent: get('--accent'),
+    text: get('--text'),
+  }
+}
+
+const v = (p: Point3) => {
+  const w = toWorld(p)
+  return new THREE.Vector3(w.x, w.y, w.z)
+}
+
+function line(points: THREE.Vector3[], colour: string, opacity = 1, dashM = 0): THREE.Line {
+  const geometry = new THREE.BufferGeometry().setFromPoints(points)
+  const material =
+    dashM > 0
+      ? new THREE.LineDashedMaterial({ color: colour, dashSize: dashM, gapSize: dashM, transparent: true, opacity })
+      : new THREE.LineBasicMaterial({ color: colour, transparent: opacity < 1, opacity })
+  const l = new THREE.Line(geometry, material)
+  if (dashM > 0) l.computeLineDistances()
+  return l
+}
+
+function label(text: string, at: THREE.Vector3, className = 'label-3d'): CSS2DObject {
+  const div = document.createElement('div')
+  div.className = className
+  div.textContent = text
+  const obj = new CSS2DObject(div)
+  obj.position.copy(at)
+  return obj
+}
+
+/** An outline around a box, for the selected item. */
+function outline(geometry: THREE.BufferGeometry, colour: string): THREE.LineSegments {
+  return new THREE.LineSegments(
+    new THREE.EdgesGeometry(geometry),
+    new THREE.LineBasicMaterial({ color: colour }),
+  )
+}
+
+/**
+ * The room in 3D: spin it with the mouse to look from any side. Drawing only;
+ * every number comes from the same plan as the flat view.
+ */
+export default function Room3D({
+  room,
+  speakers,
+  listeners,
+  objects,
+  selection,
+  activeListenerId,
+  onSelect,
+}: Props) {
+  const holder = useRef<HTMLDivElement>(null)
+  const stage = useRef<Stage | null>(null)
+  const pickable = useRef<THREE.Object3D[]>([])
+  const onSelectRef = useRef(onSelect)
+  const roomRef = useRef(room)
+  const [failed, setFailed] = useState(false)
+  // Bumped when the system switches between light and dark, to redraw in the new colours.
+  const [scheme, setScheme] = useState(0)
+
+  useEffect(() => {
+    onSelectRef.current = onSelect
+    roomRef.current = room
+  })
+
+  function resetView() {
+    const s = stage.current
+    if (!s) return
+    const view = defaultCamera(roomRef.current)
+    s.camera.position.set(view.position.x, view.position.y, view.position.z)
+    s.controls.target.set(view.target.x, view.target.y, view.target.z)
+    s.controls.update()
+    s.render()
+  }
+
+  // Set up the 3D scene, camera, controls and labels once.
+  useEffect(() => {
+    const el = holder.current
+    if (!el) return
+    let renderer: THREE.WebGLRenderer
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true })
+    } catch {
+      setFailed(true)
+      return
+    }
+    renderer.setPixelRatio(window.devicePixelRatio)
+    el.appendChild(renderer.domElement)
+
+    const labels = new CSS2DRenderer()
+    labels.domElement.className = 'labels-3d'
+    el.appendChild(labels.domElement)
+
+    const scene = new THREE.Scene()
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x888888, 2))
+    const sun = new THREE.DirectionalLight(0xffffff, 1.5)
+    sun.position.set(-1, 3, 2)
+    scene.add(sun)
+
+    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 5000)
+    const controls = new OrbitControls(camera, renderer.domElement)
+    // Don't let the camera go under the floor.
+    controls.maxPolarAngle = Math.PI / 2 - 0.02
+
+    const render = () => {
+      renderer.render(scene, camera)
+      labels.render(scene, camera)
+    }
+    controls.addEventListener('change', render)
+    stage.current = { renderer, labels, scene, camera, controls, render }
+    resetView()
+
+    const resize = () => {
+      const width = el.clientWidth
+      const height = el.clientHeight
+      if (width === 0 || height === 0) return
+      renderer.setSize(width, height)
+      labels.setSize(width, height)
+      camera.aspect = width / height
+      camera.updateProjectionMatrix()
+      render()
+    }
+    const observer = new ResizeObserver(resize)
+    observer.observe(el)
+    resize()
+
+    // Click (without spinning) to select what is under the pointer.
+    let down: { x: number; y: number } | null = null
+    const onDown = (e: PointerEvent) => {
+      down = { x: e.clientX, y: e.clientY }
+    }
+    const onUp = (e: PointerEvent) => {
+      if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > CLICK_SLOP_PX) return
+      const rect = renderer.domElement.getBoundingClientRect()
+      const pointer = new THREE.Vector2(
+        ((e.clientX - rect.left) / rect.width) * 2 - 1,
+        -((e.clientY - rect.top) / rect.height) * 2 + 1,
+      )
+      const ray = new THREE.Raycaster()
+      ray.setFromCamera(pointer, camera)
+      const hit = ray.intersectObjects(pickable.current, false)[0]
+      onSelectRef.current((hit?.object.userData.selection as Selection | undefined) ?? null)
+    }
+    renderer.domElement.addEventListener('pointerdown', onDown)
+    renderer.domElement.addEventListener('pointerup', onUp)
+
+    const darkQuery = window.matchMedia?.('(prefers-color-scheme: dark)')
+    const onScheme = () => setScheme((n) => n + 1)
+    darkQuery?.addEventListener('change', onScheme)
+
+    return () => {
+      darkQuery?.removeEventListener('change', onScheme)
+      renderer.domElement.removeEventListener('pointerdown', onDown)
+      renderer.domElement.removeEventListener('pointerup', onUp)
+      observer.disconnect()
+      controls.dispose()
+      renderer.dispose()
+      el.replaceChildren()
+      stage.current = null
+    }
+    // Set up once; resetView only reads refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // Build what is in the room. Redrawn whenever the plan or the selection changes.
+  useEffect(() => {
+    const s = stage.current
+    if (!s) return
+    const colours = readColours()
+    s.scene.background = new THREE.Color(colours.background)
+    const group = new THREE.Group()
+    const picks: THREE.Object3D[] = []
+    const k = markerScale(room)
+    const { widthM, lengthM, heightM } = room
+    const isSelected = (kind: Selection['kind'], id: string) =>
+      selection?.kind === kind && selection.id === id
+
+    // Floor, grid and the outline of the walls and ceiling.
+    const floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(widthM, lengthM),
+      new THREE.MeshStandardMaterial({ color: colours.floor, side: THREE.DoubleSide }),
+    )
+    floor.rotation.x = -Math.PI / 2
+    const centre = roomCentre(room)
+    floor.position.set(centre.x, 0, centre.z)
+    group.add(floor)
+
+    const step = gridStepFor(room)
+    const gridPoints: THREE.Vector3[] = []
+    for (let x = step; x < widthM; x += step) {
+      gridPoints.push(v({ x, y: 0, z: 0.001 }), v({ x, y: lengthM, z: 0.001 }))
+    }
+    for (let y = step; y < lengthM; y += step) {
+      gridPoints.push(v({ x: 0, y, z: 0.001 }), v({ x: widthM, y, z: 0.001 }))
+    }
+    group.add(
+      new THREE.LineSegments(
+        new THREE.BufferGeometry().setFromPoints(gridPoints),
+        new THREE.LineBasicMaterial({ color: colours.grid }),
+      ),
+    )
+
+    const walls = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(widthM, heightM, lengthM)),
+      new THREE.LineBasicMaterial({ color: colours.wall, transparent: true, opacity: 0.6 }),
+    )
+    walls.position.set(centre.x, centre.y, centre.z)
+    group.add(walls)
+    group.add(label('Stage end (y = 0)', v({ x: widthM / 2, y: 0, z: heightM }), 'label-3d faint'))
+
+    // Objects: grey blocks standing on the floor.
+    for (const o of objects) {
+      const geometry = new THREE.BoxGeometry(o.widthM, o.heightM, o.lengthM)
+      const block = new THREE.Mesh(
+        geometry,
+        new THREE.MeshStandardMaterial({ color: colours.object, transparent: true, opacity: 0.55 }),
+      )
+      block.position.copy(v({ x: o.x, y: o.y, z: o.heightM / 2 }))
+      block.userData.selection = { kind: 'object', id: o.id } satisfies Selection
+      picks.push(block)
+      group.add(block)
+      const edges = outline(geometry, isSelected('object', o.id) ? colours.accent : colours.object)
+      edges.position.copy(block.position)
+      group.add(edges)
+      if (o.label) group.add(label(o.label, v({ x: o.x, y: o.y, z: o.heightM + 0.3 * k })))
+    }
+
+    // Speakers: boxes at their real height, on a thin pole down to the floor.
+    for (const sp of speakers) {
+      const main = sp.role === 'main'
+      const size = (main ? 0.6 : 0.45) * k
+      const geometry = new THREE.BoxGeometry(size, size * 1.5, size)
+      const box = new THREE.Mesh(
+        geometry,
+        new THREE.MeshStandardMaterial({
+          color: main ? colours.main : colours.delay,
+          transparent: sp.muted,
+          opacity: sp.muted ? 0.3 : 1,
+        }),
+      )
+      box.position.copy(v(sp))
+      box.userData.selection = { kind: 'speaker', id: sp.id } satisfies Selection
+      picks.push(box)
+      group.add(box)
+      if (isSelected('speaker', sp.id)) {
+        const ring = outline(new THREE.BoxGeometry(size * 1.3, size * 1.8, size * 1.3), colours.accent)
+        ring.position.copy(box.position)
+        group.add(ring)
+      }
+      group.add(line([v({ ...sp, z: 0 }), v(sp)], colours.wall, 0.35))
+      group.add(
+        label(
+          `${sp.label}${sp.muted ? ' (muted)' : ''} · ${sp.z.toFixed(1)} m`,
+          v({ ...sp, z: sp.z + size * 1.2 }),
+        ),
+      )
+      const linked = linkedMain(sp, speakers)
+      if (linked) group.add(line([v(linked), v(sp)], colours.delay, 0.8, 0.3 * k))
+    }
+
+    // Listeners: green balls at ear height, with lines to the speakers for the active one.
+    for (const l of listeners) {
+      const geometry = new THREE.SphereGeometry(0.25 * k, 24, 16)
+      const ball = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: colours.listener }))
+      ball.position.copy(v(l))
+      ball.userData.selection = { kind: 'listener', id: l.id } satisfies Selection
+      picks.push(ball)
+      group.add(ball)
+      if (isSelected('listener', l.id)) {
+        const ring = outline(new THREE.BoxGeometry(0.7 * k, 0.7 * k, 0.7 * k), colours.accent)
+        ring.position.copy(ball.position)
+        group.add(ring)
+      }
+      group.add(line([v({ ...l, z: 0 }), v(l)], colours.listener, 0.5))
+      group.add(label(`${l.label} · ${l.z.toFixed(1)} m`, v({ ...l, z: l.z + 0.5 * k })))
+      if (l.id === activeListenerId) {
+        for (const sp of speakers) {
+          if (!sp.muted) group.add(line([v(l), v(sp)], colours.text, 0.5, 0.25 * k))
+        }
+      }
+    }
+
+    s.scene.add(group)
+    pickable.current = picks
+    s.render()
+
+    return () => {
+      s.scene.remove(group)
+      group.traverse((obj) => {
+        if (obj instanceof CSS2DObject) obj.element.remove()
+        if (obj instanceof THREE.Mesh || obj instanceof THREE.Line) {
+          obj.geometry.dispose()
+          const material = obj.material as THREE.Material | THREE.Material[]
+          for (const m of Array.isArray(material) ? material : [material]) m.dispose()
+        }
+      })
+    }
+  }, [room, speakers, listeners, objects, selection, activeListenerId, scheme])
+
+  if (failed) {
+    return (
+      <p className="result-problem" role="alert">
+        This browser can't show 3D (WebGL is turned off or not supported). Use the flat view
+        instead.
+      </p>
+    )
+  }
+
+  return (
+    <figure className="room-3d-figure">
+      <div
+        ref={holder}
+        className="room-3d"
+        role="img"
+        aria-label={`3D view of the room, ${room.widthM} m wide, ${room.lengthM} m long and ${room.heightM} m high, with ${speakers.length} speakers and ${listeners.length} listeners`}
+      />
+      <button type="button" className="button small reset-3d" onClick={resetView}>
+        <RotateCcw size={14} aria-hidden="true" /> Reset view
+      </button>
+      <figcaption className="hint">
+        Drag to spin, right-drag to slide, scroll to zoom. Click a speaker, listener or object to
+        select it. Move things in the flat view or with the number boxes.
+      </figcaption>
+    </figure>
+  )
+}

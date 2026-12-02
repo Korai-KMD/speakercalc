@@ -895,3 +895,53 @@ select:focus-visible {
 .linked-delay p {
   margin: 0 0 0.25rem;
 }
+
+/* 3D view */
+.room-3d-figure {
+  position: relative;
+  margin: 0;
+}
+
+.room-3d {
+  position: relative;
+  width: 100%;
+  height: min(70vh, 640px);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+  touch-action: none;
+}
+
+.room-3d canvas {
+  display: block;
+}
+
+.labels-3d {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+.label-3d {
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0 0.3rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  opacity: 0.9;
+}
+
+.label-3d.faint {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.reset-3d {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+}
