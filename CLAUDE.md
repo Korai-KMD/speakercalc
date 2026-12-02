@@ -107,6 +107,10 @@ Use only these formulas. Do not substitute others.
 - Work on one milestone from `docs/milestones.md` at a time. Keep changes
   small, with no extra features.
 - Explain changes in plain language. I'm learning.
+- Commit after each completed change, with a short message. Run
+  `npm run check` first for code changes.
+- Push to GitHub when a milestone is complete (it meets the Definition of
+  done). Don't push in between.
 - `src/acoustics/hand-calculations.json` is test data owned by people. The
   AI may read it but must **never edit it**. Tests read every expected
   value from that file. Never type an expected number directly into a test.
