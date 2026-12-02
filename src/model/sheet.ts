@@ -148,12 +148,12 @@ export function buildWorkedSheet(input: SheetInput): WorkedSheet {
 
       const delayResult = delaysAtListener(listener, speakers, temperatureC, offsetMs)
       const delays: Working[] = delayResult.rows.map((r) => {
-        const dMain = delayResult.mainDistanceM as number
+        const dMain = r.mainDistanceM
         const work: Working = {
           title: `${r.speaker.label} delay, measured to ${listener.label}`,
           formula: 'delay = (dMain − dDelay) ÷ c × 1000 + offset',
           steps: [
-            `dMain = ${m(dMain)} m (nearest main speaker: ${delayResult.main?.label}), dDelay = ${m(r.delayDistanceM)} m`,
+            `dMain = ${m(dMain)} m (${r.linked ? 'linked' : 'nearest'} main speaker: ${r.main.label}), dDelay = ${m(r.delayDistanceM)} m`,
             `delay = (${m(dMain)} − ${m(r.delayDistanceM)}) ÷ ${speedMps.toFixed(2)} × 1000 + ${plain(offsetMs)}`,
             `      = ${r.travelMs.toFixed(2)} + ${plain(offsetMs)} = ${r.delayMs.toFixed(2)} ms`,
           ],

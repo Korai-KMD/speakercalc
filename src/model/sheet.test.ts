@@ -14,6 +14,7 @@ const speakerAt = (label: string, role: SpeakerRole, x: number, y: number): Plac
   modelId: 'example-12-two-way', // 97 dB sensitivity
   powerW: 100,
   delayMs: 0,
+  linkedMainId: null,
   x,
   y,
 })

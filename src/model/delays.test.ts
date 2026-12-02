@@ -11,6 +11,7 @@ const speakerAt = (label: string, role: SpeakerRole, x: number, y: number): Plac
   modelId: 'example-12-two-way',
   powerW: 100,
   delayMs: 0,
+  linkedMainId: null,
   x,
   y,
 })
@@ -120,5 +121,16 @@ describe('delaysAtListener', () => {
     it('with far too much delay, is an echo', () => {
       expect(at(120).timing).toBe('echo')
     })
+  })
+
+  it('measures a linked delay speaker from its linked main, not the nearest one', () => {
+    const near = speakerAt('Near main', 'main', 10, 8)
+    const far = speakerAt('Far main', 'main', 10, 0)
+    const d = { ...speakerAt('D', 'delay', 10, 15), linkedMainId: 'Far main' }
+    const result = delaysAtListener(listener, [near, far, d], 20, 15)
+    expect(result.main?.label).toBe('Near main')
+    expect(result.rows[0].main.label).toBe('Far main')
+    expect(result.rows[0].mainDistanceM).toBeCloseTo(20, 6)
+    expect(result.rows[0].linked).toBe(true)
   })
 })

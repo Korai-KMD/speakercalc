@@ -87,6 +87,14 @@ Use only these formulas. Do not substitute others.
   from the nearest main to the listener (never closer than 1 m to the
   listener), then sets the delay. Waves, the listening test and the sheet use
   the stored setting.
+- **Linked delay speakers:** a delay speaker can be linked to one main
+  speaker (`linkedMainId`). Its delay is then kept in time automatically:
+  `delay = distance(main, delay speaker) ÷ c × 1000 + offset` (the delay
+  formula for a listener in line behind it). It is recalculated after every
+  change; the link is dropped if the main is deleted or stops being a main.
+  Delay checks for a linked speaker use its linked main instead of the
+  nearest. "Auto-align delay" (or double-clicking a delay speaker) links it
+  to the nearest main speaker.
 - **Amplifier power:** `powerW = 10^((targetSpl + headroom − sensitivity + 20·log10(distanceM)) / 10)`.
   Default headroom is **6 dB** (4× the power), shown separately on the sheet.
   **Power check:** each listener is covered by their nearest speaker; a

@@ -16,6 +16,7 @@ const speakerAt = (label: string, x: number, y: number, powerW = 100): PlacedSpe
   modelId: ex12.id,
   powerW,
   delayMs: 0,
+  linkedMainId: null,
   x,
   y,
 })

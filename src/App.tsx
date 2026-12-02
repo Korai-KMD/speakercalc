@@ -30,6 +30,7 @@ import { WavesPanel } from './components/WavesPanel'
 import { WorkedSheet } from './components/WorkedSheet'
 import { alignInLineAndTime, setAllDelays } from './model/align'
 import { delaysAtListener } from './model/delays'
+import { linkInfo, nearestMainTo, syncLinkedDelays } from './model/links'
 import { record, redo, startHistory, undo } from './model/history'
 import { buildLevelMap, LEVEL_BANDS } from './model/levelMap'
 import { suggestionFromRoom } from './model/listeningTest'
@@ -82,6 +83,12 @@ const START_PLAN: Plan = {
   speakers: [],
   listeners: [],
   objects: [],
+}
+
+/** After any change, linked delay speakers get their delay recalculated (and broken links removed). */
+function keepLinksInTime(p: Plan): Plan {
+  const speakers = syncLinkedDelays(p.speakers, p.temperatureC, p.offsetMs)
+  return speakers === p.speakers ? p : { ...p, speakers }
 }
 
 /** Arrow keys move the selected item this far; with Shift, NUDGE_BIG_M. */
@@ -143,7 +150,7 @@ function App() {
    */
   function change(group: string | null, update: (p: Plan) => Plan) {
     const now = Date.now()
-    setHistory((h) => record(h, update(h.present), group, now))
+    setHistory((h) => record(h, keepLinksInTime(update(h.present)), group, now))
   }
 
   const setSpeakers = (group: string | null, update: (list: PlacedSpeaker[]) => PlacedSpeaker[]) =>
@@ -232,11 +239,21 @@ function App() {
 
   /** Move a delay speaker into line with the nearest main and set its delay, for the active listener. */
   function alignSpeaker(id: string) {
-    const main = delays?.main
+    // Measure from the speaker's own main: the linked one if it has one, else the nearest.
+    const main = delays?.rows.find((r) => r.speaker.id === id)?.main
     const speaker = speakers.find((s) => s.id === id)
     if (!activeListener || !main || !speaker) return
     const aligned = alignInLineAndTime(speaker, main, activeListener, temperatureC, offsetMs)
     updateSpeaker(id, aligned, `align:${id}`)
+    select({ kind: 'speaker', id })
+  }
+
+  /** Link a delay speaker to the nearest main speaker, which sets its delay and keeps it in time. */
+  function autoAlign(id: string) {
+    const speaker = speakers.find((s) => s.id === id)
+    const main = speaker && nearestMainTo(speaker, speakers)
+    if (!speaker || speaker.role !== 'delay' || !main) return
+    updateSpeaker(id, { linkedMainId: main.id }, `link:${id}`)
     select({ kind: 'speaker', id })
   }
 
@@ -439,6 +456,20 @@ function App() {
                 onDelete={() =>
                   selectedSpeaker && deleteItem({ kind: 'speaker', id: selectedSpeaker.id })
                 }
+                mains={speakers.filter((sp) => sp.role === 'main')}
+                link={
+                  selectedSpeaker
+                    ? linkInfo(selectedSpeaker, speakers, temperatureC, offsetMs)
+                    : null
+                }
+                autoAlignTo={selectedSpeaker ? nearestMainTo(selectedSpeaker, speakers) : null}
+                speedMps={speedMps}
+                offsetMs={offsetMs}
+                onLink={(mainId) =>
+                  selectedSpeaker &&
+                  updateSpeaker(selectedSpeaker.id, { linkedMainId: mainId }, `link:${selectedSpeaker.id}`)
+                }
+                onAutoAlign={() => selectedSpeaker && autoAlign(selectedSpeaker.id)}
               />
             )}
           </aside>
@@ -501,6 +532,7 @@ function App() {
                     />
                   ) : null
                 }
+                onAutoAlign={autoAlign}
                 onSelect={select}
                 onMove={move}
               />

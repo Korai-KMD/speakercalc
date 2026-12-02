@@ -14,6 +14,7 @@ const speaker: PlacedSpeaker = {
   modelId: 'example-12-two-way',
   powerW: 100,
   delayMs: 0,
+  linkedMainId: null,
   x: 10,
   y: 0,
 }

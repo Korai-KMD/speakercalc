@@ -4,6 +4,7 @@
  */
 import { distance } from '../acoustics/geometry'
 import { delayTime, speedOfSound, travelTimeMs } from '../acoustics/acoustics'
+import { linkedMain } from './links'
 import type { Listener } from './listeners'
 import type { PlacedSpeaker } from './speakers'
 
@@ -24,6 +25,12 @@ export type TimingStatus = 'early' | 'ok' | 'echo'
 
 export interface DelayRow {
   speaker: PlacedSpeaker
+  /** The main speaker this delay is measured from: the linked one, or else the nearest. */
+  main: PlacedSpeaker
+  /** Distance from that main speaker to the listener, in metres. */
+  mainDistanceM: number
+  /** True when the delay speaker is linked to its main (and kept in time automatically). */
+  linked: boolean
   /** Distance from this delay speaker to the listener, in metres. */
   delayDistanceM: number
   /** Time the stage sound takes to cover the extra distance, in ms (before the offset). */
@@ -82,7 +89,12 @@ export function delaysAtListener(
     }
   }
 
+  const nearest = main
+  const nearestDistanceM = mainDistanceM
   const rows = delays.map((speaker): DelayRow => {
+    const link = linkedMain(speaker, speakers)
+    const main = link ?? nearest
+    const mainDistanceM = link ? distance(listener, link) : nearestDistanceM
     const delayDistanceM = distance(listener, speaker)
     const gapMs =
       speaker.delayMs +
@@ -90,6 +102,9 @@ export function delaysAtListener(
       travelTimeMs(mainDistanceM, temperatureC)
     return {
       speaker,
+      main,
+      mainDistanceM,
+      linked: link !== null,
       delayDistanceM,
       travelMs: delayTime(mainDistanceM, delayDistanceM, temperatureC, 0),
       delayMs: delayTime(mainDistanceM, delayDistanceM, temperatureC, offsetMs),

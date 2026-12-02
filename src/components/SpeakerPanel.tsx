@@ -1,6 +1,8 @@
-import { MousePointerClick, Trash2 } from 'lucide-react'
+import { Link2, MousePointerClick, Trash2, Wand2 } from 'lucide-react'
+import { useId } from 'react'
 import type { Room } from '../acoustics/geometry'
 import type { SpeakerModel } from '../model/library'
+import type { LinkInfo } from '../model/links'
 import type { PlacedSpeaker, SpeakerRole } from '../model/speakers'
 import { NumberField } from './NumberField'
 
@@ -11,10 +13,35 @@ interface Props {
   onChange: (changes: Partial<PlacedSpeaker>) => void
   onChangeModel: (modelId: string) => void
   onDelete: () => void
+  /** Main speakers this delay speaker could be linked to. */
+  mains: readonly PlacedSpeaker[]
+  /** How this speaker is timed to its linked main, or null if not linked. */
+  link: LinkInfo | null
+  /** The main speaker auto-align would link to (the nearest), or null. */
+  autoAlignTo: PlacedSpeaker | null
+  speedMps: number
+  offsetMs: number
+  onLink: (mainId: string | null) => void
+  onAutoAlign: () => void
 }
 
 /** Settings for the selected speaker. */
-export function SpeakerPanel({ speaker, models, room, onChange, onChangeModel, onDelete }: Props) {
+export function SpeakerPanel({
+  speaker,
+  models,
+  room,
+  onChange,
+  onChangeModel,
+  onDelete,
+  mains,
+  link,
+  autoAlignTo,
+  speedMps,
+  offsetMs,
+  onLink,
+  onAutoAlign,
+}: Props) {
+  const linkId = useId()
   if (!speaker) {
     return (
       <section className="panel">
@@ -69,15 +96,67 @@ export function SpeakerPanel({ speaker, models, room, onChange, onChangeModel, o
       </div>
       {model && <p className="hint">This model is rated to {model.powerContinuousW} W.</p>}
       {speaker.role === 'delay' && (
-        <NumberField
-          label="Delay setting (ms)"
-          value={speaker.delayMs}
-          min={0}
-          max={500}
-          step={0.1}
-          decimals={1}
-          onChange={(delayMs) => onChange({ delayMs })}
-        />
+        <div className="delay-settings">
+          {!link && (
+            <>
+              <button
+                type="button"
+                className="button primary"
+                disabled={!autoAlignTo}
+                onClick={onAutoAlign}
+              >
+                <Wand2 size={16} aria-hidden="true" /> Auto-align delay
+              </button>
+              <p className="hint">
+                {autoAlignTo
+                  ? `Links ${speaker.label} to ${autoAlignTo.label}, the nearest main speaker, and keeps its delay in time automatically. Shortcut: double-click the speaker.`
+                  : 'Add a main speaker first: the delay is timed from it.'}
+              </p>
+            </>
+          )}
+
+          <div className="field">
+            <label htmlFor={linkId}>
+              <Link2 size={14} aria-hidden="true" /> Linked to main speaker
+            </label>
+            <select
+              id={linkId}
+              value={link?.main.id ?? ''}
+              onChange={(e) => onLink(e.target.value || null)}
+            >
+              <option value="">Not linked (set the delay by hand)</option>
+              {mains.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {link ? (
+            <div className="linked-delay">
+              <p>
+                Delay: <strong>{speaker.delayMs.toFixed(1)} ms</strong>, kept in time with{' '}
+                {link.main.label} automatically.
+              </p>
+              <p className="working">
+                {link.distanceM.toFixed(2)} m from {link.main.label} ÷ {speedMps.toFixed(1)} m/s ×
+                1000 + {offsetMs} ms offset. It updates when either speaker moves or the
+                temperature or offset changes.
+              </p>
+            </div>
+          ) : (
+            <NumberField
+              label="Delay setting (ms)"
+              value={speaker.delayMs}
+              min={0}
+              max={500}
+              step={0.1}
+              decimals={1}
+              onChange={(delayMs) => onChange({ delayMs })}
+            />
+          )}
+        </div>
       )}
       <div className="field-row">
         <NumberField

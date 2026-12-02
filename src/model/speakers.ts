@@ -21,6 +21,11 @@ export interface PlacedSpeaker {
    * processor. Only delay speakers use it; it starts at 0 until set or aligned.
    */
   delayMs: number
+  /**
+   * The main speaker this delay speaker is linked to, or null. A linked
+   * speaker's delay is kept in time with that main automatically.
+   */
+  linkedMainId: string | null
   /** Metres across the room. */
   x: number
   /** Metres along the room. */
@@ -57,6 +62,7 @@ export function createSpeaker(
     modelId: model.id,
     powerW: model.powerContinuousW,
     delayMs: 0,
+    linkedMainId: null,
     ...position,
   }
 }

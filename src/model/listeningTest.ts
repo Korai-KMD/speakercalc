@@ -37,13 +37,13 @@ export function suggestionFromRoom(
   if (!levels || !delays?.main) return null
   const row = delays.rows.find((r) => !r.behindMain)
   if (!row) return null
-  const mainDb = levels.rows.find((r) => r.speaker.id === delays.main?.id)?.splDb
+  const mainDb = levels.rows.find((r) => r.speaker.id === row.main.id)?.splDb
   const delayDb = levels.rows.find((r) => r.speaker.id === row.speaker.id)?.splDb
   if (mainDb == null || delayDb == null) return null
   const early = row.gapMs < 0 ? ' (it arrives first, which this test can only play as 0 ms)' : ''
   return {
     delayMs: clamp(row.gapMs, 0, DEMO_MAX_DELAY_MS),
     levelDiffDb: clamp(delayDb - mainDb, DEMO_MIN_LEVEL_DB, DEMO_MAX_LEVEL_DB),
-    description: `${row.speaker.label} against ${delays.main.label}, heard at ${listenerLabel}, with ${row.speaker.label} set to ${row.settingMs.toFixed(1)} ms${early}`,
+    description: `${row.speaker.label} against ${row.main.label}, heard at ${listenerLabel}, with ${row.speaker.label} set to ${row.settingMs.toFixed(1)} ms${early}`,
   }
 }

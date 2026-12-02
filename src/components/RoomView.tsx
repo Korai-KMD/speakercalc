@@ -2,6 +2,7 @@ import { useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { clampToRoom, distance, type Point, type Room } from '../acoustics/geometry'
 import { bandIndex, levelAt, type LevelMap } from '../model/levelMap'
 import type { SpeakerModel } from '../model/library'
+import { linkedMain } from '../model/links'
 import type { Listener } from '../model/listeners'
 import type { RoomObject } from '../model/objects'
 import type { PlacedSpeaker } from '../model/speakers'
@@ -25,6 +26,8 @@ interface Props {
   levelMap?: LevelMap | null
   /** Extra drawing in room metres (e.g. sound waves), above the floor and below the speakers. */
   overlay?: ReactNode
+  /** Double-clicking a delay speaker auto-aligns it. */
+  onAutoAlign?: (speakerId: string) => void
   onSelect: (selection: Selection | null) => void
   onMove: (kind: ItemKind, id: string, position: Point) => void
 }
@@ -44,6 +47,7 @@ export function RoomView({
   activeListenerId,
   levelMap = null,
   overlay = null,
+  onAutoAlign,
   onSelect,
   onMove,
 }: Props) {
@@ -239,6 +243,25 @@ export function RoomView({
           </g>
         )}
 
+        {/* Dashed line from each linked delay speaker to its main speaker. */}
+        <g className="link-lines">
+          {speakers.map((s) => {
+            const main = linkedMain(s, speakers)
+            if (!main) return null
+            return (
+              <line
+                key={s.id}
+                x1={main.x}
+                y1={toSvgY(main.y)}
+                x2={s.x}
+                y2={toSvgY(s.y)}
+                strokeWidth={unit * 0.1}
+                strokeDasharray={`${unit * 0.15} ${unit * 0.3}`}
+              />
+            )
+          })}
+        </g>
+
         {overlay}
 
         {speakers.map((s) => {
@@ -250,6 +273,9 @@ export function RoomView({
               className={`speaker speaker-${s.role}${selected ? ' is-selected' : ''}`}
               transform={`translate(${s.x} ${toSvgY(s.y)})`}
               {...dragHandlers('speaker', s.id, s)}
+              onDoubleClick={
+                s.role === 'delay' && onAutoAlign ? () => onAutoAlign(s.id) : undefined
+              }
             >
               <title>{`${s.label} (${s.role}), ${s.x.toFixed(2)} m across, ${s.y.toFixed(2)} m along`}</title>
               {selected && (

@@ -111,7 +111,15 @@ export function WorkedSheet({ room, speakers, listeners, objects, models, temper
                     <td>{model ? `${model.sensitivityDb} dB` : '—'}</td>
                     <td>{Math.round(s.powerW)} W</td>
                     <td>{model ? `${model.powerContinuousW} W` : '—'}</td>
-                    <td>{s.role === 'delay' ? `${s.delayMs.toFixed(1)} ms` : '—'}</td>
+                    <td>
+                      {s.role === 'delay'
+                        ? `${s.delayMs.toFixed(1)} ms${
+                            s.linkedMainId
+                              ? ` (linked to ${speakers.find((m) => m.id === s.linkedMainId)?.label})`
+                              : ''
+                          }`
+                        : '—'}
+                    </td>
                     <td>{s.x.toFixed(2)} m</td>
                     <td>{s.y.toFixed(2)} m</td>
                   </tr>

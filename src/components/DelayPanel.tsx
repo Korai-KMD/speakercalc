@@ -81,7 +81,10 @@ export function DelayPanel({
             <div key={r.speaker.id} className="delay-row">
               <div className="delay-head">
                 <strong>
-                  {r.speaker.label} <span className="library-detail">needs</span>
+                  {r.speaker.label}{' '}
+                  <span className="library-detail">
+                    {r.linked ? `linked to ${r.main.label}, needs` : 'needs'}
+                  </span>
                 </strong>
                 <span className="result-medium">{r.delayMs.toFixed(1)} ms</span>
               </div>
@@ -89,13 +92,14 @@ export function DelayPanel({
                 <p className="result-problem" role="alert">
                   <AlertTriangle size={16} aria-hidden="true" />
                   {r.speaker.label} is further from {listener.label} ({r.delayDistanceM.toFixed(2)} m)
-                  than the main speaker ({delays.mainDistanceM?.toFixed(2)} m). It does not need a
+                  than {r.main.label} ({r.mainDistanceM.toFixed(2)} m). It does not need a
                   delay here, so it is set to 0 ms. Align it to move it in front of {listener.label}.
                 </p>
               ) : (
                 <>
                   <p className="working">
-                    ({delays.mainDistanceM?.toFixed(2)} m − {r.delayDistanceM.toFixed(2)} m) ÷{' '}
+                    ({r.mainDistanceM.toFixed(2)} m from {r.main.label} − {r.delayDistanceM.toFixed(2)}{' '}
+                    m) ÷{' '}
                     {delays.speedMps.toFixed(1)} m/s × 1000 = {r.travelMs.toFixed(1)} ms, plus the{' '}
                     {offsetMs} ms offset
                   </p>
@@ -106,7 +110,7 @@ export function DelayPanel({
                 type="button"
                 className="button small"
                 onClick={() => onAlign(r.speaker.id)}
-                title={`Move ${r.speaker.label} onto the line from ${delays.main?.label} to ${listener.label}, then set its delay`}
+                title={`Move ${r.speaker.label} onto the line from ${r.main.label} to ${listener.label}, then set its delay`}
               >
                 <Crosshair size={14} aria-hidden="true" /> Align {r.speaker.label} to{' '}
                 {listener.label}
@@ -115,9 +119,11 @@ export function DelayPanel({
           ))}
           {canAlign && (
             <p className="hint">
-              Align moves the speaker onto the straight line from {delays.main?.label} to{' '}
+              Align moves the speaker onto the straight line from its main speaker to{' '}
               {listener.label} (so its sound comes from the same direction as the stage) and sets its
-              delay (so it arrives {offsetMs} ms after the stage). Ctrl+Z undoes it.
+              delay (so it arrives {offsetMs} ms after the stage). Linked speakers keep their delay in
+              time with their main by themselves; Set all only changes unlinked ones. Ctrl+Z undoes
+              it.
             </p>
           )}
         </>
