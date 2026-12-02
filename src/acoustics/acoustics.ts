@@ -87,3 +87,12 @@ export function powerForIncrease(startPowerW: number, increaseDb: number): numbe
   requirePositive(startPowerW, 'Starting power (W)')
   return startPowerW * 10 ** (increaseDb / 10)
 }
+
+/**
+ * Signal amplitude (gain) for a level change in dB: 10^(dB/20).
+ * +6 dB doubles the amplitude; 0 dB leaves it unchanged. Used for audio gain,
+ * which scales amplitude, not power.
+ */
+export function dbToAmplitude(db: number): number {
+  return 10 ** (db / 20)
+}

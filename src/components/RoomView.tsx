@@ -1,5 +1,6 @@
-import { useRef, type PointerEvent } from 'react'
+import { useRef, useState, type PointerEvent } from 'react'
 import { clampToRoom, distance, type Point, type Room } from '../acoustics/geometry'
+import { bandIndex, levelAt, type LevelMap } from '../model/levelMap'
 import type { SpeakerModel } from '../model/library'
 import type { Listener } from '../model/listeners'
 import type { PlacedSpeaker } from '../model/speakers'
@@ -18,6 +19,8 @@ interface Props {
   selection: Selection | null
   /** The listener whose lines to each speaker are drawn. */
   activeListenerId: string | null
+  /** When given, the room floor is shaded by level. */
+  levelMap?: LevelMap | null
   onSelect: (selection: Selection | null) => void
   onMove: (kind: ItemKind, id: string, position: Point) => void
 }
@@ -34,11 +37,13 @@ export function RoomView({
   models,
   selection,
   activeListenerId,
+  levelMap = null,
   onSelect,
   onMove,
 }: Props) {
   const svgRef = useRef<SVGSVGElement>(null)
   const dragging = useRef<Selection | null>(null)
+  const [pointer, setPointer] = useState<Point | null>(null)
 
   const { widthM, lengthM } = room
   // Everything drawn on top (labels, symbols) scales with the room.
@@ -99,8 +104,38 @@ export function RoomView({
         role="img"
         aria-label={`Room ${widthM} m wide and ${lengthM} m long, with ${speakers.length} speakers and ${listeners.length} listeners`}
         onPointerDown={() => onSelect(null)}
+        onPointerMove={(e) => {
+          if (!levelMap) return
+          const p = pointerToRoom(e)
+          const inside = p && p.x >= 0 && p.y >= 0 && p.x <= widthM && p.y <= lengthM
+          setPointer(inside ? p : null)
+        }}
+        onPointerLeave={() => setPointer(null)}
       >
         <rect className="room-floor" x={0} y={0} width={widthM} height={lengthM} />
+        {levelMap && (
+          <g className="level-map" shapeRendering="crispEdges">
+            {levelMap.levels.map((level, i) => {
+              if (level === null) return null
+              const col = i % levelMap.cols
+              const row = Math.floor(i / levelMap.cols)
+              const x = col * levelMap.cellM
+              const y = row * levelMap.cellM
+              const w = Math.min(levelMap.cellM, widthM - x)
+              const h = Math.min(levelMap.cellM, lengthM - y)
+              return (
+                <rect
+                  key={i}
+                  className={`band-${bandIndex(level)}`}
+                  x={x}
+                  y={toSvgY(y + h)}
+                  width={w}
+                  height={h}
+                />
+              )
+            })}
+          </g>
+        )}
         <g className="room-grid" strokeWidth={unit * 0.04}>
           {gridLines}
         </g>
@@ -236,6 +271,18 @@ export function RoomView({
           )
         })}
       </svg>
+      {levelMap && (
+        <figcaption className="map-readout" aria-live="polite">
+          {pointer
+            ? (() => {
+                const level = levelAt(levelMap, pointer.x, pointer.y)
+                return `At ${pointer.x.toFixed(2)} m across, ${pointer.y.toFixed(2)} m along: ${
+                  level === null ? 'no level (add a speaker)' : `${level.toFixed(1)} dB`
+                }`
+              })()
+            : 'Point at the room to read the level there.'}
+        </figcaption>
+      )}
     </figure>
   )
 }

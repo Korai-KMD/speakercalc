@@ -3,6 +3,7 @@ import data from './hand-calculations.json'
 import {
   amplifierPower,
   combineLevels,
+  dbToAmplitude,
   delayTime,
   distanceLossDb,
   powerGainDb,
@@ -195,5 +196,16 @@ describe('amplifier power for a target SPL', () => {
 
   it('throws a RangeError at 0 m', () => {
     expect(() => amplifierPower(100, 97, 0)).toThrow(RangeError)
+  })
+})
+
+describe('dbToAmplitude (audio gain for the listening test)', () => {
+  it('is 1 at 0 dB', () => {
+    expect(dbToAmplitude(0)).toBe(1)
+  })
+
+  it('doubles the amplitude for about +6 dB, and is 10 times for +20 dB', () => {
+    expectWithin(dbToAmplitude(6.0206), 2, 0.0001)
+    expectWithin(dbToAmplitude(20), 10, 0.0001)
   })
 })

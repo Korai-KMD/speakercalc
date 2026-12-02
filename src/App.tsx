@@ -1,17 +1,20 @@
-import { Plus, Printer, Ruler, Speaker, UserPlus } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Headphones, Layers, Plus, Printer, Ruler, Speaker, UserPlus } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
 import exampleLibrary from '../data/speakers.example.json'
 import { DEFAULT_OFFSET_MS } from './acoustics/acoustics'
 import type { Point, Room } from './acoustics/geometry'
 import { DelayPanel } from './components/DelayPanel'
 import { LibraryPanel } from './components/LibraryPanel'
 import { ListenerPanel } from './components/ListenerPanel'
+import { ListeningTest } from './components/ListeningTest'
 import { NumberField } from './components/NumberField'
 import { ResultsPanel } from './components/ResultsPanel'
 import { RoomView, type ItemKind, type Selection } from './components/RoomView'
 import { SpeakerPanel } from './components/SpeakerPanel'
 import { WorkedSheet } from './components/WorkedSheet'
 import { delaysAtListener } from './model/delays'
+import { buildLevelMap, LEVEL_BANDS } from './model/levelMap'
+import { suggestionFromRoom } from './model/listeningTest'
 import { mergeLibrary, parseLibrary, parseLibraryText, type SpeakerModel } from './model/library'
 import { createListener, levelsAtListener, type Listener } from './model/listeners'
 import {
@@ -48,6 +51,8 @@ function App() {
   const [selection, setSelection] = useState<Selection | null>(null)
   // The listener shown in the results. Stays put while you select speakers.
   const [activeListenerId, setActiveListenerId] = useState<string | null>(null)
+  const [showLevelMap, setShowLevelMap] = useState(false)
+  const [showListeningTest, setShowListeningTest] = useState(false)
 
   const selectedSpeaker =
     selection?.kind === 'speaker' ? (speakers.find((s) => s.id === selection.id) ?? null) : null
@@ -58,6 +63,11 @@ function App() {
   const delays = activeListener
     ? delaysAtListener(activeListener, speakers, temperatureC, offsetMs)
     : null
+  const levelMap = useMemo(
+    () => (showLevelMap ? buildLevelMap(room, speakers, models) : null),
+    [showLevelMap, room, speakers, models],
+  )
+  const suggestion = activeListener ? suggestionFromRoom(levels, delays, activeListener.label) : null
 
   function select(next: Selection | null) {
     setSelection(next)
@@ -172,6 +182,22 @@ function App() {
             <button type="button" className="button" onClick={addListener}>
               <UserPlus size={16} aria-hidden="true" /> Add listener
             </button>
+            <button
+              type="button"
+              className="button"
+              aria-pressed={showLevelMap}
+              onClick={() => setShowLevelMap(!showLevelMap)}
+            >
+              <Layers size={16} aria-hidden="true" /> Level map
+            </button>
+            <button
+              type="button"
+              className="button"
+              aria-pressed={showListeningTest}
+              onClick={() => setShowListeningTest(!showListeningTest)}
+            >
+              <Headphones size={16} aria-hidden="true" /> Listening test
+            </button>
             <button type="button" className="button" onClick={() => window.print()}>
               <Printer size={16} aria-hidden="true" /> Print worked sheet
             </button>
@@ -211,82 +237,104 @@ function App() {
             )}
           </aside>
 
-          <section className="panel room-panel">
-            <div className="room-header">
-              <h2>
-                <Ruler size={18} aria-hidden="true" /> Room
-              </h2>
-              <div className="field-row">
-                <NumberField
-                  label="Width (m)"
-                  value={room.widthM}
-                  min={MIN_ROOM_M}
-                  max={MAX_ROOM_M}
-                  commitOnBlur
-                  onChange={(widthM) => resizeRoom({ widthM })}
-                />
-                <NumberField
-                  label="Length (m)"
-                  value={room.lengthM}
-                  min={MIN_ROOM_M}
-                  max={MAX_ROOM_M}
-                  commitOnBlur
-                  onChange={(lengthM) => resizeRoom({ lengthM })}
-                />
-                <NumberField
-                  label="Air temp (°C)"
-                  value={temperatureC}
-                  min={MIN_TEMPERATURE_C}
-                  max={MAX_TEMPERATURE_C}
-                  decimals={1}
-                  onChange={setTemperatureC}
-                />
-              </div>
-            </div>
-
-            <RoomView
-              room={room}
-              speakers={speakers}
-              listeners={listeners}
-              models={models}
-              selection={selection}
-              activeListenerId={activeListenerId}
-              onSelect={select}
-              onMove={move}
-            />
-
-            {speakers.length === 0 && (
-              <p className="hint">The room is empty. Use “Add main speaker” to place your first one.</p>
-            )}
-
-            <ul className="legend">
-              <li>
-                <svg viewBox="-1 -1 2 2" aria-hidden="true">
-                  <rect className="legend-main" x={-0.7} y={-0.7} width={1.4} height={1.4} />
-                </svg>
-                Main speaker (red square)
-              </li>
-              <li>
-                <svg viewBox="-1 -1 2 2" aria-hidden="true">
-                  <rect
-                    className="legend-delay"
-                    x={-0.6}
-                    y={-0.6}
-                    width={1.2}
-                    height={1.2}
-                    transform="rotate(45)"
+          <div className="centre">
+            <section className="panel room-panel">
+              <div className="room-header">
+                <h2>
+                  <Ruler size={18} aria-hidden="true" /> Room
+                </h2>
+                <div className="field-row">
+                  <NumberField
+                    label="Width (m)"
+                    value={room.widthM}
+                    min={MIN_ROOM_M}
+                    max={MAX_ROOM_M}
+                    commitOnBlur
+                    onChange={(widthM) => resizeRoom({ widthM })}
                   />
-                </svg>
-                Delay speaker (dark diamond)
-              </li>
-              <li>
-                <svg viewBox="-1 -1 2 2" aria-hidden="true">
-                  <circle className="legend-listener" r={0.6} strokeWidth={0.25} />
-                </svg>
-                Listener (blue circle)
-              </li>
-            </ul>
-          </section>
+                  <NumberField
+                    label="Length (m)"
+                    value={room.lengthM}
+                    min={MIN_ROOM_M}
+                    max={MAX_ROOM_M}
+                    commitOnBlur
+                    onChange={(lengthM) => resizeRoom({ lengthM })}
+                  />
+                  <NumberField
+                    label="Air temp (°C)"
+                    value={temperatureC}
+                    min={MIN_TEMPERATURE_C}
+                    max={MAX_TEMPERATURE_C}
+                    decimals={1}
+                    onChange={setTemperatureC}
+                  />
+                </div>
+              </div>
+
+              <RoomView
+                room={room}
+                speakers={speakers}
+                listeners={listeners}
+                models={models}
+                selection={selection}
+                activeListenerId={activeListenerId}
+                levelMap={levelMap}
+                onSelect={select}
+                onMove={move}
+              />
+
+              {speakers.length === 0 && (
+                <p className="hint">The room is empty. Use “Add main speaker” to place your first one.</p>
+              )}
+
+              <ul className="legend">
+                <li>
+                  <svg viewBox="-1 -1 2 2" aria-hidden="true">
+                    <rect className="legend-main" x={-0.7} y={-0.7} width={1.4} height={1.4} />
+                  </svg>
+                  Main speaker (red square)
+                </li>
+                <li>
+                  <svg viewBox="-1 -1 2 2" aria-hidden="true">
+                    <rect
+                      className="legend-delay"
+                      x={-0.6}
+                      y={-0.6}
+                      width={1.2}
+                      height={1.2}
+                      transform="rotate(45)"
+                    />
+                  </svg>
+                  Delay speaker (dark diamond)
+                </li>
+                <li>
+                  <svg viewBox="-1 -1 2 2" aria-hidden="true">
+                    <circle className="legend-listener" r={0.6} strokeWidth={0.25} />
+                  </svg>
+                  Listener (green circle)
+                </li>
+              </ul>
+
+              {levelMap && (
+                <div className="map-legend">
+                  <p className="map-legend-title">Level map (combined level, dB)</p>
+                  <ul>
+                    {LEVEL_BANDS.map((band, i) => (
+                      <li key={band.label}>
+                        <span className={`map-swatch band-${i}`} aria-hidden="true" />
+                        {band.label}
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="hint">
+                    Each square shows the level at its centre. Same formula as the results panel; no
+                    walls or reflections.
+                  </p>
+                </div>
+              )}
+            </section>
+            {showListeningTest && <ListeningTest suggestion={suggestion} />}
+          </div>
 
           <aside className="results sidebar">
             <ResultsPanel listener={activeListener} levels={levels} />

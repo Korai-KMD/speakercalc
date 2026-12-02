@@ -52,6 +52,10 @@ can check every answer.
 - Calculations keep full precision. Only the display is rounded: dB 1 decimal
   place, ms 1, metres 2, watts 0.
 - Use Australian spelling in the interface (metre, colour, centre).
+- Level map: about 60 squares along the longer wall (never under 0.25 m),
+  level at each square's centre. Five fixed 5 dB bands of one blue: under 85,
+  85–90, 90–95, 95–100, 100 and over. Colours were checked with the dataviz
+  palette validator; don't add bands or change colours without re-checking.
 
 ## The acoustics rules
 
