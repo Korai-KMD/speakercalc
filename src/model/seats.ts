@@ -6,7 +6,7 @@
  */
 import type { Point, Room } from '../acoustics/geometry'
 import type { SpeakerModel } from './library'
-import { DEFAULT_EAR_HEIGHT_M, levelsAtListener } from './listeners'
+import { DEFAULT_EAR_HEIGHT_M, levelsAtListener, nextListenerLabel, type Listener } from './listeners'
 import type { PlacedSpeaker } from './speakers'
 
 export interface SeatBlock {
@@ -174,4 +174,70 @@ export function seatNear(p: Point, blocks: readonly SeatBlock[]): Seat | null {
     }
   }
   return best
+}
+
+/** A person this close to a seat's centre (in metres) is sitting in it. */
+const IN_SEAT_M = 0.01
+
+/** The ids of seats someone is sitting in. */
+export function takenSeatIds(listeners: readonly Listener[], blocks: readonly SeatBlock[]): Set<string> {
+  const taken = new Set<string>()
+  for (const seat of blocks.flatMap(seatsOf)) {
+    if (listeners.some((l) => Math.hypot(l.x - seat.x, l.y - seat.y) <= IN_SEAT_M)) taken.add(seat.id)
+  }
+  return taken
+}
+
+/**
+ * Everyone not already in a seat sits in the nearest free one. The closest
+ * person-and-chair pair goes first, again and again, so nobody walks across
+ * the room when there is a chair beside them, and no two people share a
+ * chair. People who sit get seated ear height. Returns the new list and how
+ * many people had no free seat (they stay where they were).
+ */
+export function sitEveryone(
+  listeners: readonly Listener[],
+  blocks: readonly SeatBlock[],
+): { listeners: Listener[]; unseated: number } {
+  const taken = takenSeatIds(listeners, blocks)
+  const free = blocks.flatMap(seatsOf).filter((s) => !taken.has(s.id))
+  const allSeats = blocks.flatMap(seatsOf)
+  const waiting = listeners.filter(
+    (l) => !allSeats.some((s) => Math.hypot(l.x - s.x, l.y - s.y) <= IN_SEAT_M),
+  )
+  const moved = new Map<string, Seat>()
+  while (waiting.length > 0 && free.length > 0) {
+    let best = { p: 0, s: 0, d: Infinity }
+    waiting.forEach((l, p) => {
+      free.forEach((seat, s) => {
+        const d = Math.hypot(l.x - seat.x, l.y - seat.y)
+        if (d < best.d) best = { p, s, d }
+      })
+    })
+    moved.set(waiting[best.p].id, free[best.s])
+    waiting.splice(best.p, 1)
+    free.splice(best.s, 1)
+  }
+  return {
+    listeners: listeners.map((l) => {
+      const seat = moved.get(l.id)
+      return seat ? { ...l, x: seat.x, y: seat.y, z: SEAT_EAR_HEIGHT_M } : l
+    }),
+    unseated: waiting.length,
+  }
+}
+
+/** A new seated person in every free seat, labelled P1, P2, ... after the people already there. */
+export function fillSeats(
+  listeners: readonly Listener[],
+  blocks: readonly SeatBlock[],
+  newId: () => string,
+): Listener[] {
+  const taken = takenSeatIds(listeners, blocks)
+  const all = [...listeners]
+  for (const seat of blocks.flatMap(seatsOf)) {
+    if (taken.has(seat.id)) continue
+    all.push({ id: newId(), label: nextListenerLabel(all), x: seat.x, y: seat.y, z: SEAT_EAR_HEIGHT_M })
+  }
+  return all
 }

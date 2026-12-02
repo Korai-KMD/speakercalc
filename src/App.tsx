@@ -8,9 +8,12 @@ import {
   RectangleHorizontal,
   Redo2,
   Ruler,
+  Sofa,
   Speaker,
   Undo2,
   UserPlus,
+  UsersRound,
+  X,
   Waves,
 } from 'lucide-react'
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
@@ -47,10 +50,13 @@ import {
 import { createObject, keepObjectInside, type RoomObject } from './model/objects'
 import {
   createSeatBlock,
+  fillSeats,
   keepSeatsInside,
   SEAT_EAR_HEIGHT_M,
   seatLevels,
   seatNear,
+  sitEveryone,
+  takenSeatIds,
   type SeatBlock,
   type SeatLevel,
 } from './model/seats'
@@ -157,6 +163,8 @@ function App() {
   const [showListeningTest, setShowListeningTest] = useState(false)
   const [showWaves, setShowWaves] = useState(false)
   const [show3d, setShow3d] = useState(false)
+  // A short message after "Sit everyone down" or "Fill seats with people".
+  const [notice, setNotice] = useState<string | null>(null)
   const [wavesPlaying, setWavesPlaying] = useState(false)
   const [slowdown, setSlowdown] = useState(100)
   const [wavesUseDelays, setWavesUseDelays] = useState(true)
@@ -273,6 +281,32 @@ function App() {
     const block = createSeatBlock(seats, room, crypto.randomUUID())
     setSeats(null, (list) => [...list, block])
     select({ kind: 'seats', id: block.id })
+  }
+
+  const seatCount = seats.reduce((n, b) => n + b.rows * b.seatsPerRow, 0)
+  const freeSeats = seatCount - takenSeatIds(listeners, seats).size
+
+  /** Everyone not in a seat walks to the nearest free one and sits down. One undo step. */
+  function sitEveryoneDown() {
+    const result = sitEveryone(listeners, seats)
+    setListeners(null, () => result.listeners)
+    const plural = (n: number) => (n === 1 ? '1 person' : `${n} people`)
+    setNotice(
+      result.unseated > 0
+        ? `${plural(result.unseated)} had no free seat and stayed where they were. Add more seats to sit everyone down.`
+        : 'Everyone is sitting down.',
+    )
+  }
+
+  /** A new seated person in every empty chair. One undo step. */
+  function fillSeatsWithPeople() {
+    const before = listeners.length
+    const all = fillSeats(listeners, seats, () => crypto.randomUUID())
+    setListeners(null, () => all)
+    const added = all.length - before
+    setNotice(
+      `Added ${added} ${added === 1 ? 'person' : 'people'}, one in every empty seat. Ctrl+Z removes them again.`,
+    )
   }
 
   /** Change a block of seats, keeping every chair inside the room. */
@@ -485,6 +519,24 @@ function App() {
             <button type="button" className="button" onClick={addSeats}>
               <Armchair size={16} aria-hidden="true" /> Add seats
             </button>
+            <button
+              type="button"
+              className="button"
+              disabled={listeners.length === 0 || seatCount === 0}
+              onClick={sitEveryoneDown}
+              title="Everyone walks to the nearest empty seat and sits down"
+            >
+              <Sofa size={16} aria-hidden="true" /> Sit everyone down
+            </button>
+            <button
+              type="button"
+              className="button"
+              disabled={freeSeats === 0}
+              onClick={fillSeatsWithPeople}
+              title={`Put a new person in every empty seat (${freeSeats} empty)`}
+            >
+              <UsersRound size={16} aria-hidden="true" /> Fill seats with people
+            </button>
             <button type="button" className="button" onClick={addObject}>
               <RectangleHorizontal size={16} aria-hidden="true" /> Add object
             </button>
@@ -530,6 +582,19 @@ function App() {
           </div>
         </header>
 
+        {notice && (
+          <p className="notice" role="status">
+            {notice}
+            <button
+              type="button"
+              className="button small"
+              onClick={() => setNotice(null)}
+              aria-label="Close message"
+            >
+              <X size={14} aria-hidden="true" />
+            </button>
+          </p>
+        )}
         <div className="layout">
           <aside className="sidebar">
             <LibraryPanel

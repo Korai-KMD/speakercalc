@@ -4,6 +4,9 @@ import type { SpeakerModel } from './library'
 import { levelsAtListener } from './listeners'
 import {
   createSeatBlock,
+  fillSeats,
+  sitEveryone,
+  takenSeatIds,
   keepSeatsInside,
   quietestAndLoudest,
   rowName,
@@ -124,5 +127,42 @@ describe('seatNear', () => {
 
   it('finds nothing when the person is not near a seat', () => {
     expect(seatNear({ x: 2, y: 2 }, [block])).toBeNull()
+  })
+})
+
+describe('sitEveryone', () => {
+  const person = (id: string, x: number, y: number) => ({ id, label: id, x, y, z: 1.7 })
+
+  it('gives everyone a different chair, the nearest free one, at seated ear height', () => {
+    // Two people standing just in front of row A seat 1.
+    const result = sitEveryone([person('a', 9.25, 8), person('b', 9.25, 7.9)], [block])
+    const [a, b] = result.listeners
+    expect(result.unseated).toBe(0)
+    expect(a).toMatchObject({ x: 9.25, y: 9, z: SEAT_EAR_HEIGHT_M }) // nearest takes row A seat 1
+    expect(b).toMatchObject({ x: 9.75, y: 9 }) // b takes the next nearest: row A seat 2
+  })
+
+  it('leaves people who are already seated where they are', () => {
+    const seated = person('a', 10.75, 11)
+    const result = sitEveryone([seated, person('b', 10.75, 12)], [block])
+    expect(result.listeners[0]).toBe(seated)
+    expect(result.listeners[1]).not.toMatchObject({ x: 10.75, y: 11 })
+  })
+
+  it('leaves extra people standing when there are not enough chairs', () => {
+    const one: SeatBlock = { ...block, rows: 1, seatsPerRow: 1 }
+    const result = sitEveryone([person('a', 1, 1), person('b', 2, 2)], [one])
+    expect(result.unseated).toBe(1)
+  })
+})
+
+describe('fillSeats', () => {
+  it('puts a new seated person in every free chair, numbered after those already there', () => {
+    const existing = { id: 'p1', label: 'P1', x: 9.25, y: 9, z: 1.2 } // in row A seat 1
+    let n = 0
+    const all = fillSeats([existing], [block], () => `new${++n}`)
+    expect(all).toHaveLength(12)
+    expect(all[1]).toMatchObject({ label: 'P2', z: SEAT_EAR_HEIGHT_M })
+    expect(takenSeatIds(all, [block]).size).toBe(12)
   })
 })

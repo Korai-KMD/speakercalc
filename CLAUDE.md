@@ -117,7 +117,10 @@ Use only these formulas. Do not substitute others.
   band colour). Sitting = ears 1.2 m, standing = 1.7 m. Seats are blocks of
   straight rows facing the stage (row A nearest y = 0, seat 1 on the left);
   each chair's level is worked out like a person sitting there (ears
-  1.2 m). A person dragged within 0.4 m of a chair sits in it. Seats are
+  1.2 m). A person dragged within 0.4 m of a chair sits in it. "Sit
+  everyone down" seats everyone not yet seated (closest person-and-free-chair
+  pair first, no sharing); "Fill seats with people" adds a person to every
+  empty chair. Each is one undo step. Seats are
   drawn only: they don't block sound. The sheet works out the loudest and
   quietest seat of each block.
 - **Muted speakers:** a speaker can be muted (`muted`, starts false). It
