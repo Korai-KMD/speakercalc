@@ -3,6 +3,7 @@ import {
   Layers,
   Plus,
   Printer,
+  RectangleHorizontal,
   Redo2,
   Ruler,
   Speaker,
@@ -17,6 +18,7 @@ import { DelayPanel } from './components/DelayPanel'
 import { LibraryPanel } from './components/LibraryPanel'
 import { ListenerPanel } from './components/ListenerPanel'
 import { ListeningTest } from './components/ListeningTest'
+import { ObjectPanel } from './components/ObjectPanel'
 import { NumberField } from './components/NumberField'
 import { ResultsPanel } from './components/ResultsPanel'
 import { RoomView, type ItemKind, type Selection } from './components/RoomView'
@@ -28,6 +30,7 @@ import { buildLevelMap, LEVEL_BANDS } from './model/levelMap'
 import { suggestionFromRoom } from './model/listeningTest'
 import { mergeLibrary, parseLibrary, parseLibraryText, type SpeakerModel } from './model/library'
 import { createListener, levelsAtListener, type Listener } from './model/listeners'
+import { createObject, keepObjectInside, type RoomObject } from './model/objects'
 import {
   changeModel,
   createSpeaker,
@@ -57,6 +60,7 @@ interface Plan {
   offsetMs: number
   speakers: PlacedSpeaker[]
   listeners: Listener[]
+  objects: RoomObject[]
 }
 
 const START_PLAN: Plan = {
@@ -65,6 +69,7 @@ const START_PLAN: Plan = {
   offsetMs: DEFAULT_OFFSET_MS,
   speakers: [],
   listeners: [],
+  objects: [],
 }
 
 /** Arrow keys move the selected item this far; with Shift, NUDGE_BIG_M. */
@@ -79,7 +84,7 @@ function isTyping(e: KeyboardEvent): boolean {
 function App() {
   const [history, setHistory] = useState(() => startHistory(START_PLAN))
   const plan = history.present
-  const { room, temperatureC, offsetMs, speakers, listeners } = plan
+  const { room, temperatureC, offsetMs, speakers, listeners, objects } = plan
   const [models, setModels] = useState<SpeakerModel[]>(startingLibrary)
   const [chosenModelId, setChosenModelId] = useState(() => models[0].id)
   const [importMessage, setImportMessage] = useState<ImportMessage>(null)
@@ -93,6 +98,8 @@ function App() {
     selection?.kind === 'speaker' ? (speakers.find((s) => s.id === selection.id) ?? null) : null
   const selectedListener =
     selection?.kind === 'listener' ? (listeners.find((l) => l.id === selection.id) ?? null) : null
+  const selectedObject =
+    selection?.kind === 'object' ? (objects.find((o) => o.id === selection.id) ?? null) : null
   const activeListener = listeners.find((l) => l.id === activeListenerId) ?? null
   const levels = activeListener ? levelsAtListener(activeListener, speakers, models) : null
   const delays = activeListener
@@ -117,6 +124,8 @@ function App() {
     change(group, (p) => ({ ...p, speakers: update(p.speakers) }))
   const setListeners = (group: string | null, update: (list: Listener[]) => Listener[]) =>
     change(group, (p) => ({ ...p, listeners: update(p.listeners) }))
+  const setObjects = (group: string | null, update: (list: RoomObject[]) => RoomObject[]) =>
+    change(group, (p) => ({ ...p, objects: update(p.objects) }))
 
   function select(next: Selection | null) {
     setSelection(next)
@@ -131,6 +140,7 @@ function App() {
         room: next,
         speakers: keepInsideRoom(p.speakers, next),
         listeners: keepInsideRoom(p.listeners, next),
+        objects: p.objects.map((o) => keepObjectInside(o, next)),
       }
     })
   }
@@ -146,6 +156,19 @@ function App() {
     const listener = createListener(listeners, room, crypto.randomUUID())
     setListeners(null, (list) => [...list, listener])
     select({ kind: 'listener', id: listener.id })
+  }
+
+  function addObject() {
+    const obj = createObject(objects, room, crypto.randomUUID())
+    setObjects(null, (list) => [...list, obj])
+    select({ kind: 'object', id: obj.id })
+  }
+
+  /** Change an object, keeping all of it inside the room. */
+  function updateObject(id: string, changes: Partial<RoomObject>, group: string) {
+    setObjects(group, (list) =>
+      list.map((o) => (o.id === id ? keepObjectInside({ ...o, ...changes }, room) : o)),
+    )
   }
 
   function updateSpeaker(id: string, changes: Partial<PlacedSpeaker>, group: string) {
@@ -167,15 +190,15 @@ function App() {
 
   function move(kind: ItemKind, id: string, position: Point, group = `move:${id}`) {
     if (kind === 'speaker') updateSpeaker(id, position, group)
-    else updateListener(id, position, group)
+    else if (kind === 'listener') updateListener(id, position, group)
+    else updateObject(id, position, group)
   }
 
   /** Move the selected item with the arrow keys, keeping it inside the room. */
   function nudge(item: Selection, dx: number, dy: number) {
-    const current =
-      item.kind === 'speaker'
-        ? speakers.find((s) => s.id === item.id)
-        : listeners.find((l) => l.id === item.id)
+    const list: readonly (Point & { id: string })[] =
+      item.kind === 'speaker' ? speakers : item.kind === 'listener' ? listeners : objects
+    const current = list.find((i) => i.id === item.id)
     if (!current) return
     const p = clampToRoom({ x: current.x + dx, y: current.y + dy }, room)
     move(item.kind, item.id, p, `nudge:${item.id}`)
@@ -184,6 +207,8 @@ function App() {
   function deleteItem(item: Selection) {
     if (item.kind === 'speaker') {
       setSpeakers(null, (list) => list.filter((s) => s.id !== item.id))
+    } else if (item.kind === 'object') {
+      setObjects(null, (list) => list.filter((o) => o.id !== item.id))
     } else {
       setListeners(null, (list) => list.filter((l) => l.id !== item.id))
       setActiveListenerId((current) => (current === item.id ? null : current))
@@ -294,6 +319,9 @@ function App() {
             <button type="button" className="button" onClick={addListener}>
               <UserPlus size={16} aria-hidden="true" /> Add listener
             </button>
+            <button type="button" className="button" onClick={addObject}>
+              <RectangleHorizontal size={16} aria-hidden="true" /> Add object
+            </button>
             <button
               type="button"
               className="button"
@@ -326,7 +354,16 @@ function App() {
               importMessage={importMessage}
               onDismissMessage={() => setImportMessage(null)}
             />
-            {selectedListener ? (
+            {selectedObject ? (
+              <ObjectPanel
+                object={selectedObject}
+                room={room}
+                onChange={(changes) =>
+                  updateObject(selectedObject.id, changes, editGroup(selectedObject.id, changes))
+                }
+                onDelete={() => deleteItem({ kind: 'object', id: selectedObject.id })}
+              />
+            ) : selectedListener ? (
               <ListenerPanel
                 listener={selectedListener}
                 room={room}
@@ -392,6 +429,7 @@ function App() {
                 room={room}
                 speakers={speakers}
                 listeners={listeners}
+                objects={objects}
                 models={models}
                 selection={selection}
                 activeListenerId={activeListenerId}
@@ -429,6 +467,19 @@ function App() {
                     <circle className="legend-listener" r={0.6} strokeWidth={0.25} />
                   </svg>
                   Listener (green circle)
+                </li>
+                <li>
+                  <svg viewBox="-1 -1 2 2" aria-hidden="true">
+                    <rect
+                      className="legend-object"
+                      x={-0.8}
+                      y={-0.5}
+                      width={1.6}
+                      height={1}
+                      strokeWidth={0.15}
+                    />
+                  </svg>
+                  Object (grey box, drawn only)
                 </li>
               </ul>
 
@@ -469,6 +520,7 @@ function App() {
         room={room}
         speakers={speakers}
         listeners={listeners}
+        objects={objects}
         models={models}
         temperatureC={temperatureC}
         offsetMs={offsetMs}

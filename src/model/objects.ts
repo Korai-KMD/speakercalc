@@ -1,0 +1,62 @@
+/**
+ * Objects in the room: a stage, a bar, a mixing desk. They are drawn only;
+ * they do not block or absorb sound (CLAUDE.md). Pure functions only.
+ */
+import type { Room } from '../acoustics/geometry'
+
+export interface RoomObject {
+  id: string
+  label: string
+  /** Centre, metres across the room. */
+  x: number
+  /** Centre, metres along the room. */
+  y: number
+  /** Size across the room, in metres. */
+  widthM: number
+  /** Size along the room, in metres. */
+  lengthM: number
+}
+
+/** Suggested names in the label box. */
+export const OBJECT_SUGGESTIONS = ['Stage', 'Bar', 'Mixing desk', 'Seating', 'Dance floor', 'Door']
+
+export const MIN_OBJECT_M = 0.5
+
+/** "Stage" for the first stage, then "Object 2", "Object 3", ... */
+export function nextObjectLabel(objects: readonly RoomObject[]): string {
+  if (!objects.some((o) => o.label === 'Stage')) return 'Stage'
+  return `Object ${objects.length + 1}`
+}
+
+/**
+ * The object resized to fit in the room if it is too big, then moved so the
+ * whole rectangle is inside the walls.
+ */
+export function keepObjectInside(obj: RoomObject, room: Room): RoomObject {
+  const widthM = Math.min(obj.widthM, room.widthM)
+  const lengthM = Math.min(obj.lengthM, room.lengthM)
+  const x = Math.min(Math.max(obj.x, widthM / 2), room.widthM - widthM / 2)
+  const y = Math.min(Math.max(obj.y, lengthM / 2), room.lengthM - lengthM / 2)
+  if (x === obj.x && y === obj.y && widthM === obj.widthM && lengthM === obj.lengthM) return obj
+  return { ...obj, x, y, widthM, lengthM }
+}
+
+/**
+ * A new object. The first is a stage against the bottom wall (y = 0), 8 m
+ * by 4 m; later ones are 3 m squares in the middle of the room.
+ */
+export function createObject(objects: readonly RoomObject[], room: Room, id: string): RoomObject {
+  const label = nextObjectLabel(objects)
+  const isStage = label === 'Stage'
+  const widthM = isStage ? 8 : 3
+  const lengthM = isStage ? 4 : 3
+  const draft = {
+    id,
+    label,
+    widthM,
+    lengthM,
+    x: room.widthM / 2,
+    y: isStage ? lengthM / 2 : room.lengthM / 2,
+  }
+  return keepObjectInside(draft, room)
+}

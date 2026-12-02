@@ -18,6 +18,7 @@
   --wall: #111827;
   --danger: #b42318;
   --listener: #008a17;
+  --object: rgba(107, 114, 128, 0.25);
   --band-0: #84b9f3;
   --band-1: #519ced;
   --band-2: #257de0;
@@ -750,4 +751,31 @@ select:focus-visible {
 .listening-test summary {
   cursor: pointer;
   font-weight: 600;
+}
+
+/* Objects (stage, bar...): drawn only */
+.room-object {
+  cursor: grab;
+}
+
+.room-object rect,
+.legend-object {
+  fill: var(--object);
+  stroke: var(--muted);
+}
+
+.room-object.is-selected rect {
+  stroke: var(--accent);
+}
+
+.object-label {
+  fill: var(--text);
+  text-anchor: middle;
+  dominant-baseline: middle;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.field input[type='text'] {
+  font: inherit;
 }

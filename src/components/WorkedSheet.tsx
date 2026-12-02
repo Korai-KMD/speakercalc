@@ -1,6 +1,7 @@
 import type { Room } from '../acoustics/geometry'
 import type { SpeakerModel } from '../model/library'
 import type { Listener } from '../model/listeners'
+import type { RoomObject } from '../model/objects'
 import { buildWorkedSheet, type Working } from '../model/sheet'
 import type { PlacedSpeaker } from '../model/speakers'
 import { RoomView } from './RoomView'
@@ -9,6 +10,7 @@ interface Props {
   room: Room
   speakers: readonly PlacedSpeaker[]
   listeners: readonly Listener[]
+  objects: readonly RoomObject[]
   models: readonly SpeakerModel[]
   temperatureC: number
   offsetMs: number
@@ -36,7 +38,7 @@ function WorkingBlock({ w }: { w: Working }) {
  * The printable worked sheet. Hidden on screen; the print stylesheet shows
  * only this when you print (and you can save it as a PDF from there).
  */
-export function WorkedSheet({ room, speakers, listeners, models, temperatureC, offsetMs }: Props) {
+export function WorkedSheet({ room, speakers, listeners, objects, models, temperatureC, offsetMs }: Props) {
   const sheet = buildWorkedSheet({ speakers, listeners, models, temperatureC, offsetMs })
   const today = new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' })
 
@@ -54,12 +56,13 @@ export function WorkedSheet({ room, speakers, listeners, models, temperatureC, o
         <h2>Room</h2>
         <p className="sheet-small">
           Seen from above. (0, 0) is the bottom-left corner; x runs across, y runs along. Main
-          speakers are squares, delay speakers diamonds, listeners circles.
+          speakers are squares, delay speakers diamonds, listeners circles, objects grey boxes.
         </p>
         <RoomView
           room={room}
           speakers={speakers}
           listeners={listeners}
+          objects={objects}
           models={models}
           selection={null}
           activeListenerId={null}
@@ -133,6 +136,35 @@ export function WorkedSheet({ room, speakers, listeners, models, temperatureC, o
         )}
       </section>
 
+      {objects.length > 0 && (
+        <section>
+          <h2>Objects</h2>
+          <p className="sheet-small">Drawn for reference only. They do not block or absorb sound.</p>
+          <table className="sheet-table">
+            <thead>
+              <tr>
+                <th>Object</th>
+                <th>Size</th>
+                <th>Centre x</th>
+                <th>Centre y</th>
+              </tr>
+            </thead>
+            <tbody>
+              {objects.map((o) => (
+                <tr key={o.id}>
+                  <td>{o.label}</td>
+                  <td>
+                    {o.widthM.toFixed(2)} m × {o.lengthM.toFixed(2)} m
+                  </td>
+                  <td>{o.x.toFixed(2)} m</td>
+                  <td>{o.y.toFixed(2)} m</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
+
       <section>
         <h2>Working</h2>
         <p className="sheet-small">
@@ -174,6 +206,7 @@ export function WorkedSheet({ room, speakers, listeners, models, temperatureC, o
             Speakers radiate equally in all directions. Coverage angles are not used.
           </li>
           <li>The room is a flat, top-down rectangle. Height is ignored; distances are horizontal.</li>
+          <li>Objects in the room (stage, bar and so on) do not block or absorb sound.</li>
           <li>
             Levels from several speakers are added as power (incoherent sum), so two equal levels
             give +3 dB.
