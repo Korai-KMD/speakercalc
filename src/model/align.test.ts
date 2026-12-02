@@ -17,8 +17,9 @@ const speakerAt = (label: string, role: SpeakerRole, x: number, y: number): Plac
   muted: false,
   x,
   y,
+  z: 0,
 })
-const listener: Listener = { id: 'l', label: 'L1', x: 10, y: 20 }
+const listener: Listener = { id: 'l', label: 'L1', x: 10, y: 20, z: 0 }
 const main = speakerAt('Main', 'main', 10, 0)
 
 describe('alignInLineAndTime', () => {
@@ -40,6 +41,16 @@ describe('alignInLineAndTime', () => {
     const row = delaysAtListener(listener, [main, { ...d, ...a }], 20, 15).rows[0]
     expect(row.gapMs).toBeCloseTo(15, 6)
     expect(row.timing).toBe('ok')
+  })
+
+  it('keeps the speaker\'s height and still lands exactly the offset after the stage', () => {
+    const highMain = { ...main, z: 6 }
+    const ears = { ...listener, z: 1.2 }
+    const d = { ...speakerAt('D', 'delay', 3, 12), z: 3 }
+    const a = alignInLineAndTime(d, highMain, ears, 20, 15)
+    const row = delaysAtListener(ears, [highMain, { ...d, ...a }], 20, 15).rows[0]
+    expect({ ...d, ...a }.z).toBe(3)
+    expect(row.gapMs).toBeCloseTo(15, 6)
   })
 
   it('stops at least 1 m short of the listener, even if the speaker was behind them', () => {

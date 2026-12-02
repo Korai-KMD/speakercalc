@@ -5,6 +5,8 @@ import {
   audibleSpeakers,
   changeModel,
   createSpeaker,
+  DEFAULT_DELAY_HEIGHT_M,
+  DEFAULT_MAIN_HEIGHT_M,
   keepInsideRoom,
   nextLabel,
   type PlacedSpeaker,
@@ -12,7 +14,7 @@ import {
 
 const [ex12, ex15, exC4] = example.speakers as SpeakerModel[]
 
-const room = { widthM: 20, lengthM: 30 }
+const room = { widthM: 20, lengthM: 30, heightM: 8 }
 const speaker = (label: string, x = 1, y = 1): PlacedSpeaker => ({
   id: label,
   label,
@@ -24,6 +26,7 @@ const speaker = (label: string, x = 1, y = 1): PlacedSpeaker => ({
   muted: false,
   x,
   y,
+  z: 0,
 })
 
 describe('nextLabel', () => {
@@ -50,7 +53,14 @@ describe('createSpeaker', () => {
       muted: false,
       x: 10,
       y: 15,
+      z: DEFAULT_DELAY_HEIGHT_M,
     })
+  })
+
+  it('hangs main speakers higher than delay speakers, never above the ceiling', () => {
+    expect(createSpeaker([], 'main', ex12, room, 'a').z).toBe(DEFAULT_MAIN_HEIGHT_M)
+    const low = { ...room, heightM: 2.5 }
+    expect(createSpeaker([], 'main', ex12, low, 'a').z).toBe(2.5)
   })
 
   it('nudges the next speaker so they do not stack', () => {
@@ -59,15 +69,20 @@ describe('createSpeaker', () => {
   })
 
   it('stays inside a very small room', () => {
-    const tiny = { widthM: 1, lengthM: 1 }
+    const tiny = { widthM: 1, lengthM: 1, heightM: 8 }
     const s = createSpeaker([speaker('S1'), speaker('S2')], 'main', ex12, tiny, 'c')
     expect(s.x).toBeLessThanOrEqual(1)
   })
 })
 
 describe('keepInsideRoom', () => {
+  it('brings speakers down when the ceiling is lowered', () => {
+    const high = { ...speaker('S1'), z: 6 }
+    expect(keepInsideRoom([high], { ...room, heightM: 5 })[0].z).toBe(5)
+  })
+
   it('moves speakers that are outside a smaller room onto its walls', () => {
-    const moved = keepInsideRoom([speaker('S1', 18, 25)], { widthM: 10, lengthM: 20 })
+    const moved = keepInsideRoom([speaker('S1', 18, 25)], { widthM: 10, lengthM: 20, heightM: 8 })
     expect(moved[0]).toMatchObject({ x: 10, y: 20 })
   })
 

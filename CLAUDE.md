@@ -58,7 +58,8 @@ can check every answer.
   level at each square's centre. Five fixed 5 dB bands of one blue: under 85,
   85–90, 90–95, 95–100, 100 and over. Colours were checked with the dataviz
   palette validator; don't add bands or change colours without re-checking.
-- Sound waves: one clap per speaker, a ring growing at c from the moment it
+- Sound waves: one clap per speaker, a ball of sound filling the whole room,
+  drawn as a ring (the ball seen from above) growing at c from the moment it
   fires (mains at 0 ms, delay speakers after their delay for the selected
   listener). Ring thickness and opacity show the level at the ring, from
   70 dB (faintest) to 120 dB (strongest). Slowed down 50–400×.
@@ -97,6 +98,15 @@ Use only these formulas. Do not substitute others.
   Delay checks for a linked speaker use its linked main instead of the
   nearest. "Auto-align delay" (or double-clicking a delay speaker) links it
   to the nearest main speaker.
+- **Heights:** every distance between a speaker and a listener (or two
+  speakers) is through the air: `√(dx² + dy² + dz²)` (`distance3d` in
+  `geometry.ts`). The level, delay and power formulas are unchanged; they
+  just get that distance. Defaults: ceiling 8 m, main speakers 4 m, delay
+  speakers 3 m, listeners' ears 1.2 m (seated). Nothing goes below the floor
+  or above the ceiling. The level map is worked out at one "map ear height"
+  (default 1.2 m). Align moves a delay speaker across the floor plan onto the
+  line from main to listener and keeps its height; the delay uses 3D
+  distances.
 - **Muted speakers:** a speaker can be muted (`muted`, starts false). It
   stays in the room with its settings, but every calculation (levels, level
   map, delays, waves, power check, listening test, worked sheet) leaves it

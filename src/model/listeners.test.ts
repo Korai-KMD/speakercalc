@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest'
 import data from '../acoustics/hand-calculations.json'
 import example from '../../data/speakers.example.json'
 import type { SpeakerModel } from './library'
-import { createListener, levelsAtListener, nextListenerLabel, type Listener } from './listeners'
+import {
+  createListener,
+  DEFAULT_EAR_HEIGHT_M,
+  levelsAtListener,
+  nextListenerLabel,
+  type Listener,
+} from './listeners'
 import type { PlacedSpeaker } from './speakers'
 
 const models = example.speakers as SpeakerModel[]
@@ -19,8 +25,9 @@ const speakerAt = (label: string, x: number, y: number, powerW = 100): PlacedSpe
   muted: false,
   x,
   y,
+  z: 0,
 })
-const listenerAt = (x: number, y: number): Listener => ({ id: 'l', label: 'L1', x, y })
+const listenerAt = (x: number, y: number): Listener => ({ id: 'l', label: 'L1', x, y, z: 0 })
 
 function expected(id: string, key: string): number {
   const c = data.cases.find((k) => k.id === id)
@@ -36,7 +43,7 @@ describe('nextListenerLabel and createListener', () => {
   })
 
   it('puts a new listener inside the room', () => {
-    const l = createListener([], { widthM: 20, lengthM: 30 }, 'a')
+    const l = createListener([], { widthM: 20, lengthM: 30, heightM: 8 }, 'a')
     expect(l).toMatchObject({ label: 'L1', x: 10, y: 7.5 })
   })
 })
@@ -53,6 +60,15 @@ describe('levelsAtListener', () => {
   it('works out distance on a diagonal (6 m across, 8 m along = 10 m)', () => {
     const result = levelsAtListener(listenerAt(6, 8), [speakerAt('S1', 0, 0)], models)
     expect(result.rows[0].distanceM).toBeCloseTo(10, 6)
+  })
+
+  it('measures through the air when the speaker is up high (3 across, 4 along, 12 up = 13 m)', () => {
+    const result = levelsAtListener(listenerAt(3, 4), [{ ...speakerAt('S1', 0, 0), z: 12 }], models)
+    expect(result.rows[0].distanceM).toBeCloseTo(13, 6)
+  })
+
+  it('starts new listeners at seated ear height', () => {
+    expect(createListener([], { widthM: 20, lengthM: 30, heightM: 8 }, 'l').z).toBe(DEFAULT_EAR_HEIGHT_M)
   })
 
   it('combines two equal speakers like exercise 3a (+3 dB)', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clampToRoom, closestPointOnSegment, distance } from './geometry'
+import { clampHeight, clampToRoom, closestPointOnSegment, distance, distance3d } from './geometry'
 
 describe('distance', () => {
   it('is 5 m across a 3 m by 4 m right triangle', () => {
@@ -18,7 +18,7 @@ describe('distance', () => {
 })
 
 describe('clampToRoom', () => {
-  const room = { widthM: 20, lengthM: 30 }
+  const room = { widthM: 20, lengthM: 30, heightM: 8 }
 
   it('leaves a point inside the room where it is', () => {
     expect(clampToRoom({ x: 5, y: 12 }, room)).toEqual({ x: 5, y: 12 })
@@ -45,5 +45,31 @@ describe('closestPointOnSegment', () => {
 
   it('can stop short of the far end', () => {
     expect(closestPointOnSegment({ x: 1, y: 15 }, a, b, 0.9)).toEqual({ x: 0, y: 9 })
+  })
+})
+
+describe('distance3d', () => {
+  it('is 13 m for a 3 m by 4 m by 12 m box corner to corner', () => {
+    expect(distance3d({ x: 0, y: 0, z: 0 }, { x: 3, y: 4, z: 12 })).toBeCloseTo(13, 6)
+  })
+
+  it('is the floor distance when both points are at the same height', () => {
+    const a = { x: 1, y: 2, z: 4 }
+    const b = { x: 7, y: 10, z: 4 }
+    expect(distance3d(a, b)).toBeCloseTo(distance(a, b), 6)
+  })
+
+  it('is longer than the floor distance when the heights differ', () => {
+    expect(distance3d({ x: 0, y: 0, z: 4 }, { x: 0, y: 20, z: 1.2 })).toBeGreaterThan(20)
+  })
+})
+
+describe('clampHeight', () => {
+  const room = { widthM: 20, lengthM: 30, heightM: 8 }
+
+  it('keeps a height between the floor and the ceiling', () => {
+    expect(clampHeight(3, room)).toBe(3)
+    expect(clampHeight(-1, room)).toBe(0)
+    expect(clampHeight(9, room)).toBe(8)
   })
 })

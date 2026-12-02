@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createObject, keepObjectInside, nextObjectLabel, type RoomObject } from './objects'
 
-const room = { widthM: 20, lengthM: 30 }
+const room = { widthM: 20, lengthM: 30, heightM: 8 }
 const obj = (x: number, y: number, widthM = 4, lengthM = 2): RoomObject => ({
   id: 'o',
   label: 'Bar',
@@ -31,7 +31,7 @@ describe('createObject', () => {
   })
 
   it('makes the stage fit a small room', () => {
-    const s = createObject([], { widthM: 5, lengthM: 3 }, 'a')
+    const s = createObject([], { widthM: 5, lengthM: 3, heightM: 8 }, 'a')
     expect(s).toMatchObject({ widthM: 5, lengthM: 3, x: 2.5, y: 1.5 })
   })
 })

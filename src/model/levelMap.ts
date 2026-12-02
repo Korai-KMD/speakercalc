@@ -25,11 +25,12 @@ export function cellSizeFor(room: Room): number {
   return Math.max(MIN_CELL_M, Math.max(room.widthM, room.lengthM) / CELLS_ALONG_LONGEST_WALL)
 }
 
-/** The combined level at the centre of every grid square. */
+/** The combined level at the centre of every grid square, at ear height (metres above the floor). */
 export function buildLevelMap(
   room: Room,
   speakers: readonly PlacedSpeaker[],
   models: readonly SpeakerModel[],
+  earHeightM: number,
   cellM: number = cellSizeFor(room),
 ): LevelMap {
   const cols = Math.ceil(room.widthM / cellM)
@@ -42,6 +43,7 @@ export function buildLevelMap(
         label: '',
         x: Math.min((c + 0.5) * cellM, room.widthM),
         y: Math.min((r + 0.5) * cellM, room.lengthM),
+        z: earHeightM,
       }
       levels.push(levelsAtListener(point, speakers, models).totalDb)
     }

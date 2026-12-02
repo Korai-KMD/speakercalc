@@ -2,7 +2,7 @@
  * Delay times for every delay speaker, measured to one listener. Pure
  * functions only; the formula itself lives in src/acoustics.
  */
-import { distance } from '../acoustics/geometry'
+import { distance3d } from '../acoustics/geometry'
 import { delayTime, speedOfSound, travelTimeMs } from '../acoustics/acoustics'
 import { linkedMain } from './links'
 import type { Listener } from './listeners'
@@ -80,9 +80,9 @@ export function delaysAtListener(
   }
 
   let main = mains[0]
-  let mainDistanceM = distance(listener, main)
+  let mainDistanceM = distance3d(listener, main)
   for (const s of mains.slice(1)) {
-    const d = distance(listener, s)
+    const d = distance3d(listener, s)
     if (d < mainDistanceM) {
       main = s
       mainDistanceM = d
@@ -94,8 +94,8 @@ export function delaysAtListener(
   const rows = delays.map((speaker): DelayRow => {
     const link = linkedMain(speaker, speakers)
     const main = link ?? nearest
-    const mainDistanceM = link ? distance(listener, link) : nearestDistanceM
-    const delayDistanceM = distance(listener, speaker)
+    const mainDistanceM = link ? distance3d(listener, link) : nearestDistanceM
+    const delayDistanceM = distance3d(listener, speaker)
     const gapMs =
       speaker.delayMs +
       travelTimeMs(delayDistanceM, temperatureC) -

@@ -22,6 +22,7 @@ const speakerAt = (
   muted: false,
   x,
   y,
+  z: 0,
 })
 
 const main = speakerAt('Main', 'main', 10, 0)
@@ -46,7 +47,7 @@ describe('linkInfo', () => {
 describe('syncLinkedDelays', () => {
   it('sets a linked speaker\'s delay, so listeners in line behind it hear it the offset after the stage', () => {
     const synced = syncLinkedDelays([main, linked], 20, 15)
-    const listener: Listener = { id: 'l', label: 'L1', x: 10, y: 20 }
+    const listener: Listener = { id: 'l', label: 'L1', x: 10, y: 20, z: 0 }
     const row = delaysAtListener(listener, synced, 20, 15).rows[0]
     expect(row.gapMs).toBeCloseTo(15, 6)
   })

@@ -201,6 +201,14 @@ export function SpeakerPanel({
           step={0.1}
           onChange={(y) => onChange({ y })}
         />
+        <NumberField
+          label="Height, z (m)"
+          value={speaker.z}
+          min={0}
+          max={room.heightM}
+          step={0.1}
+          onChange={(z) => onChange({ z })}
+        />
       </div>
       <button type="button" className="button danger" onClick={onDelete}>
         <Trash2 size={16} aria-hidden="true" /> Delete {speaker.label}

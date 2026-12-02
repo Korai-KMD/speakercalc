@@ -20,8 +20,9 @@ const speakerAt = (label: string, x: number, y: number, powerW = 100): PlacedSpe
   muted: false,
   x,
   y,
+  z: 0,
 })
-const listenerAt = (label: string, x: number, y: number): Listener => ({ id: label, label, x, y })
+const listenerAt = (label: string, x: number, y: number): Listener => ({ id: label, label, x, y, z: 0 })
 
 describe('powerNeeds', () => {
   it('gives the power that reaches target + headroom at the furthest covered listener', () => {

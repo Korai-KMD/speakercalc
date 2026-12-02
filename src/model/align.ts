@@ -1,13 +1,13 @@
 /**
  * Aligning delay speakers to a listener. Pure functions only.
  *
- * In line: move the delay speaker onto the straight line from the main
- * speaker to the listener, so its sound comes from the same direction as the
- * stage sound. In time: set its delay so its sound arrives just after the
+ * In line: move the delay speaker (seen from above) onto the straight line
+ * from the main speaker to the listener, so its sound comes from the same
+ * direction as the stage sound. Its height stays the same. In time: set its delay so its sound arrives just after the
  * stage sound (the precedence offset).
  */
 import { delayTime } from '../acoustics/acoustics'
-import { closestPointOnSegment, distance, type Point } from '../acoustics/geometry'
+import { closestPointOnSegment, distance, distance3d, type Point3 } from '../acoustics/geometry'
 import type { ListenerDelays } from './delays'
 import type { Listener } from './listeners'
 import type { PlacedSpeaker } from './speakers'
@@ -23,15 +23,21 @@ export const MIN_ALIGN_DISTANCE_M = 1
  */
 export function alignInLineAndTime(
   speaker: PlacedSpeaker,
-  main: Point,
+  main: Point3,
   listener: Listener,
   temperatureC: number,
   offsetMs: number,
 ): { x: number; y: number; delayMs: number } {
-  const lineM = distance(main, listener)
-  const maxT = lineM > MIN_ALIGN_DISTANCE_M ? 1 - MIN_ALIGN_DISTANCE_M / lineM : 0
+  const floorM = distance(main, listener)
+  const maxT = floorM > MIN_ALIGN_DISTANCE_M ? 1 - MIN_ALIGN_DISTANCE_M / floorM : 0
   const p = closestPointOnSegment(speaker, main, listener, maxT)
-  const delayMs = delayTime(lineM, distance(p, listener), temperatureC, offsetMs)
+  // The delay uses the real distances through the air, heights included.
+  const delayMs = delayTime(
+    distance3d(main, listener),
+    distance3d({ ...p, z: speaker.z }, listener),
+    temperatureC,
+    offsetMs,
+  )
   return { x: p.x, y: p.y, delayMs }
 }
 

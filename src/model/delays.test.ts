@@ -15,8 +15,9 @@ const speakerAt = (label: string, role: SpeakerRole, x: number, y: number): Plac
   muted: false,
   x,
   y,
+  z: 0,
 })
-const listener: Listener = { id: 'l', label: 'L1', x: 10, y: 20 }
+const listener: Listener = { id: 'l', label: 'L1', x: 10, y: 20, z: 0 }
 
 /** Read a case's inputs and expected delay from hand-calculations.json. */
 function delayCase(id: string) {
@@ -122,6 +123,15 @@ describe('delaysAtListener', () => {
     it('with far too much delay, is an echo', () => {
       expect(at(120).timing).toBe('echo')
     })
+  })
+
+  it('uses distances through the air when speakers are up high', () => {
+    // Main 12 m up and 5 m back: 13 m to the listener's ears, not 5 m.
+    const main = { ...speakerAt('Main', 'main', 10, 15), z: 12 }
+    const d = speakerAt('D', 'delay', 10, 17)
+    const row = delaysAtListener(listener, [main, d], 20, 15).rows[0]
+    expect(row.mainDistanceM).toBeCloseTo(13, 6)
+    expect(row.delayDistanceM).toBeCloseTo(3, 6)
   })
 
   it('measures a linked delay speaker from its linked main, not the nearest one', () => {

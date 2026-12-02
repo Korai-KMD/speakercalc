@@ -39,9 +39,11 @@ export function WavesPanel({
         <Waves size={18} aria-hidden="true" /> Sound waves
       </h2>
       <p className="hint">
-        Every speaker sends out one clap. Each ring is that clap spreading out at the speed of
-        sound. Thick, dark rings are loud; thin, faint rings are quiet. The label is the level at
-        the ring. Listeners light up when a clap reaches them.
+        Every speaker sends out one clap. It spreads out at the speed of sound as a growing ball
+        that fills the whole room, up, down and sideways; each ring is that ball seen from above.
+        Thick, dark rings are loud; thin, faint rings are quiet. The label is the level at the
+        ring. Listeners light up when a clap reaches their ears, which takes longer for a
+        speaker high above them.
       </p>
 
       <div className="demo-controls">

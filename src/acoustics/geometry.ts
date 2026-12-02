@@ -1,6 +1,7 @@
 /**
  * Geometry helpers. Positions are in metres, measured from the room's
- * bottom-left corner when viewed from above.
+ * bottom-left corner when viewed from above. Heights (z) are metres above
+ * the floor.
  *
  * This file is the pattern for everything else in src/acoustics:
  * small pure functions, units in the doc comment, and a test file beside it.
@@ -13,10 +14,18 @@ export interface Point {
   y: number
 }
 
-/** A rectangular room, in metres. x runs across the width, y along the length. */
+/** A point in the room with a height. */
+export interface Point3 extends Point {
+  /** Metres above the floor. */
+  z: number
+}
+
+/** A box-shaped room, in metres. x runs across the width, y along the length, z up to the ceiling. */
 export interface Room {
   widthM: number
   lengthM: number
+  /** Floor to ceiling. */
+  heightM: number
 }
 
 /** The nearest point inside the room (walls included), in metres. */
@@ -27,9 +36,22 @@ export function clampToRoom(p: Point, room: Room): Point {
   }
 }
 
-/** Straight-line distance between two points, in metres. */
+/** A height kept between the floor (0) and the ceiling, in metres. */
+export function clampHeight(z: number, room: Room): number {
+  return Math.min(Math.max(z, 0), room.heightM)
+}
+
+/** Distance between two points seen from above (along the floor, ignoring height), in metres. */
 export function distance(a: Point, b: Point): number {
   return Math.hypot(b.x - a.x, b.y - a.y)
+}
+
+/**
+ * Straight-line distance through the air between two points with heights,
+ * in metres: √(dx² + dy² + dz²). This is the distance sound travels.
+ */
+export function distance3d(a: Point3, b: Point3): number {
+  return Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z)
 }
 
 /**

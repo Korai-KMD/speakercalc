@@ -1,5 +1,5 @@
 import { useRef, useState, type PointerEvent, type ReactNode } from 'react'
-import { clampToRoom, distance, type Point, type Room } from '../acoustics/geometry'
+import { clampToRoom, distance3d, type Point, type Room } from '../acoustics/geometry'
 import { bandIndex, levelAt, type LevelMap } from '../model/levelMap'
 import type { SpeakerModel } from '../model/library'
 import { linkedMain } from '../model/links'
@@ -217,12 +217,12 @@ export function RoomView({
           Grid: {gridStepM} m
         </text>
 
-        {/* Lines from the active listener to every speaker that is on, with the distance. */}
+        {/* Lines from the active listener to every speaker that is on, with the distance through the air. */}
         {activeListener && (
           <g className="sight-lines">
             {speakers.map((s) => {
               if (s.muted) return null
-              const dM = distance(activeListener, s)
+              const dM = distance3d(activeListener, s)
               const midX = (s.x + activeListener.x) / 2
               const midY = toSvgY((s.y + activeListener.y) / 2)
               return (
@@ -278,7 +278,7 @@ export function RoomView({
                 s.role === 'delay' && onAutoAlign ? () => onAutoAlign(s.id) : undefined
               }
             >
-              <title>{`${s.label} (${s.role}${s.muted ? ', muted' : ''}), ${s.x.toFixed(2)} m across, ${s.y.toFixed(2)} m along`}</title>
+              <title>{`${s.label} (${s.role}${s.muted ? ', muted' : ''}), ${s.x.toFixed(2)} m across, ${s.y.toFixed(2)} m along, ${s.z.toFixed(2)} m up`}</title>
               {selected && (
                 <rect
                   className="item-selection"
@@ -309,7 +309,7 @@ export function RoomView({
               {/* Bigger invisible target so speakers are easy to grab. */}
               <circle className="hit-area" r={size * 1.2} />
               <text className="item-label" y={-size * 1.6} fontSize={unit * 0.9}>
-                {s.label}
+                {s.label} · {s.z.toFixed(1)} m up
               </text>
               <text className="item-detail" y={-size * 0.85} fontSize={unit * 0.6}>
                 {s.muted ? 'Muted' : `${model?.model ?? 'Unknown model'}, ${Math.round(s.powerW)} W`}
@@ -328,7 +328,7 @@ export function RoomView({
               transform={`translate(${l.x} ${toSvgY(l.y)})`}
               {...dragHandlers('listener', l.id, l)}
             >
-              <title>{`${l.label} (listener), ${l.x.toFixed(2)} m across, ${l.y.toFixed(2)} m along`}</title>
+              <title>{`${l.label} (listener), ${l.x.toFixed(2)} m across, ${l.y.toFixed(2)} m along, ears ${l.z.toFixed(2)} m up`}</title>
               {selected && (
                 <circle
                   className="item-selection"
@@ -341,7 +341,7 @@ export function RoomView({
               <circle className="listener-symbol" r={size * 0.6} strokeWidth={unit * 0.2} />
               <circle className="hit-area" r={size * 1.2} />
               <text className="item-label" y={size * 1.9} fontSize={unit * 0.9}>
-                {l.label}
+                {l.label} · {l.z.toFixed(1)} m
               </text>
             </g>
           )

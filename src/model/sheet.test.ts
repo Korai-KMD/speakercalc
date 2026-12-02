@@ -18,8 +18,9 @@ const speakerAt = (label: string, role: SpeakerRole, x: number, y: number): Plac
   muted: false,
   x,
   y,
+  z: 0,
 })
-const listener: Listener = { id: 'l', label: 'L1', x: 10, y: 20 }
+const listener: Listener = { id: 'l', label: 'L1', x: 10, y: 20, z: 0 }
 
 function expected(id: string, key: string): number {
   const c = data.cases.find((k) => k.id === id)

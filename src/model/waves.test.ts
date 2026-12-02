@@ -20,9 +20,10 @@ const speakerAt = (label: string, role: SpeakerRole, x: number, y: number): Plac
   muted: false,
   x,
   y,
+  z: 0,
 })
 // Exercise 4 laid out in a room: main 20 m from the listener, delay speaker 5 m.
-const listener: Listener = { id: 'l', label: 'L1', x: 10, y: 20 }
+const listener: Listener = { id: 'l', label: 'L1', x: 10, y: 20, z: 0 }
 const main = speakerAt('Main', 'main', 10, 0)
 const unset = speakerAt('Delay', 'delay', 10, 15)
 // The delay speaker with the delay this listener needs set on it.
@@ -94,10 +95,15 @@ describe('arrivals', () => {
 })
 
 describe('cycleLengthMs', () => {
-  it('lasts until the last ring has crossed the whole room', () => {
+  it('lasts until the last ring has crossed the whole room, corner to corner through the air', () => {
     const emit = new Map([['a', 0], ['b', 30]])
-    expect(cycleLengthMs({ widthM: 30, lengthM: 40 }, emit, 343.42)).toBeCloseTo(
+    // A 30 × 40 × 0 m room has a 50 m diagonal; with a ceiling the diagonal is longer.
+    expect(cycleLengthMs({ widthM: 30, lengthM: 40, heightM: 0 }, emit, 343.42)).toBeCloseTo(
       30 + (50 / 343.42) * 1000,
+      6,
+    )
+    expect(cycleLengthMs({ widthM: 30, lengthM: 40, heightM: 8 }, emit, 343.42)).toBeCloseTo(
+      30 + (Math.hypot(30, 40, 8) / 343.42) * 1000,
       6,
     )
   })

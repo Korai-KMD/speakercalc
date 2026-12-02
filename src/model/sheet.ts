@@ -4,7 +4,7 @@
  * All numbers come from src/acoustics via the level and delay helpers.
  */
 import { distanceLossDb, powerGainDb, speedOfSound } from '../acoustics/acoustics'
-import type { Point } from '../acoustics/geometry'
+import type { Point3 } from '../acoustics/geometry'
 import { delaysAtListener } from './delays'
 import { levelsAtListener, type Listener } from './listeners'
 import type { SpeakerModel } from './library'
@@ -54,9 +54,9 @@ const ms1 = (v: number) => `${v.toFixed(1)} ms`
 /** A number as typed by a person: no trailing zeros. */
 const plain = (v: number) => String(Number(v.toFixed(2)))
 
-/** "√(3.00² + 4.00²) = 5.00 m": how far apart two points are. */
-function distanceStep(a: Point, b: Point, d: number): string {
-  return `distance = √(${m(Math.abs(b.x - a.x))}² + ${m(Math.abs(b.y - a.y))}²) = ${m(d)} m`
+/** "√(3.00² + 4.00² + 2.80²) = 5.68 m": how far apart two points are, through the air. */
+function distanceStep(a: Point3, b: Point3, d: number): string {
+  return `distance = √(${m(Math.abs(b.x - a.x))}² + ${m(Math.abs(b.y - a.y))}² + ${m(Math.abs(b.z - a.z))}²) = ${m(d)} m`
 }
 
 export function buildWorkedSheet(input: SheetInput): WorkedSheet {

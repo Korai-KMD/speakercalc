@@ -8,7 +8,7 @@
  * own. Help from other speakers is ignored, so this errs on the safe side.
  */
 import { amplifierPower, DEFAULT_HEADROOM_DB } from '../acoustics/acoustics'
-import { distance } from '../acoustics/geometry'
+import { distance3d } from '../acoustics/geometry'
 import type { SpeakerModel } from './library'
 import type { Listener } from './listeners'
 import type { PlacedSpeaker } from './speakers'
@@ -48,7 +48,7 @@ function nearestSpeaker(p: Listener, speakers: readonly PlacedSpeaker[]): Placed
   let best: PlacedSpeaker | null = null
   let bestD = Infinity
   for (const s of speakers) {
-    const d = distance(p, s)
+    const d = distance3d(p, s)
     if (d < bestD) {
       best = s
       bestD = d
@@ -78,7 +78,7 @@ export function powerNeeds(
     if (mine.length === 0) return { ...base, furthest: null, status: 'no-listeners' }
 
     const furthest = mine
-      .map((listener) => ({ listener, distanceM: distance(listener, speaker) }))
+      .map((listener) => ({ listener, distanceM: distance3d(listener, speaker) }))
       .reduce((a, b) => (b.distanceM > a.distanceM ? b : a))
 
     if (!model) {

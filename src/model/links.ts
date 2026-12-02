@@ -7,7 +7,7 @@
  * speakers. Pure functions only.
  */
 import { delayTime } from '../acoustics/acoustics'
-import { distance } from '../acoustics/geometry'
+import { distance3d } from '../acoustics/geometry'
 import type { PlacedSpeaker } from './speakers'
 
 /** The main speaker a delay speaker is linked to, if the link is still valid. */
@@ -28,7 +28,7 @@ export function nearestMainTo(
   let bestD = Infinity
   for (const s of speakers) {
     if (s.role !== 'main') continue
-    const d = distance(s, speaker)
+    const d = distance3d(s, speaker)
     if (d < bestD) {
       best = s
       bestD = d
@@ -54,7 +54,7 @@ export function linkInfo(
 ): LinkInfo | null {
   const main = linkedMain(speaker, speakers)
   if (!main) return null
-  const distanceM = distance(main, speaker)
+  const distanceM = distance3d(main, speaker)
   // As if the listener stood right at the delay speaker: dMain = distance, dDelay = 0.
   return { main, distanceM, delayMs: delayTime(distanceM, 0, temperatureC, offsetMs) }
 }

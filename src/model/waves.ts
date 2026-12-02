@@ -1,10 +1,12 @@
 /**
- * Sound waves: one "clap" from every speaker, drawn as a ring that grows at
- * the speed of sound and gets weaker as it spreads. Pure functions only; the
+ * Sound waves: one "clap" from every speaker. The sound spreads as a growing
+ * ball in every direction, filling the whole room; seen from above it is a
+ * ring of the same radius. It grows at the speed of sound and gets weaker as
+ * it spreads. Pure functions only; the
  * level comes from splAtDistance in src/acoustics.
  */
 import { splAtDistance } from '../acoustics/acoustics'
-import { distance, type Room } from '../acoustics/geometry'
+import { distance3d, type Room } from '../acoustics/geometry'
 import type { SpeakerModel } from './library'
 import type { Listener } from './listeners'
 import type { PlacedSpeaker } from './speakers'
@@ -80,20 +82,20 @@ export function arrivals(
   return speakers
     .map((speaker) => {
       const model = models.find((m) => m.id === speaker.modelId)
-      const d = distance(listener, speaker)
+      const d = distance3d(listener, speaker)
       const levelDb = model && d > 0 ? splAtDistance(model.sensitivityDb, speaker.powerW, d) : null
       return { speaker, arrivalMs: (emit.get(speaker.id) ?? 0) + (d / speedMps) * 1000, levelDb }
     })
     .sort((a, b) => a.arrivalMs - b.arrivalMs)
 }
 
-/** How long one run of the animation lasts: until the last ring has crossed the room. */
+/** How long one run of the animation lasts: until the last ring has crossed the room, corner to corner through the air. */
 export function cycleLengthMs(
   room: Room,
   emit: ReadonlyMap<string, number>,
   speedMps: number,
 ): number {
   const latest = Math.max(0, ...emit.values())
-  const diagonalM = Math.hypot(room.widthM, room.lengthM)
+  const diagonalM = Math.hypot(room.widthM, room.lengthM, room.heightM)
   return latest + (diagonalM / speedMps) * 1000
 }

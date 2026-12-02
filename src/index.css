@@ -223,11 +223,13 @@ select:focus-visible {
 
 .field-row {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.75rem;
 }
 
 .field-row .field {
   flex: 1;
+  min-width: 5.5rem;
 }
 
 /* Room */
@@ -240,7 +242,7 @@ select:focus-visible {
 }
 
 .room-header .field-row {
-  max-width: 24rem;
+  max-width: 32rem;
 }
 
 .room-figure {

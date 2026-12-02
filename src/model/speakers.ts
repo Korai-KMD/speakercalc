@@ -3,10 +3,14 @@
  * so they can be tested without a screen. Positions are in metres from the
  * room's bottom-left corner.
  */
-import { clampToRoom, type Point, type Room } from '../acoustics/geometry'
+import { clampHeight, clampToRoom, type Point3, type Room } from '../acoustics/geometry'
 import type { SpeakerModel } from './library'
 
 export type SpeakerRole = 'main' | 'delay'
+
+/** Starting heights: main speakers flown high above the stage, delay speakers a bit lower. */
+export const DEFAULT_MAIN_HEIGHT_M = 4
+export const DEFAULT_DELAY_HEIGHT_M = 3
 
 export interface PlacedSpeaker {
   id: string
@@ -35,6 +39,8 @@ export interface PlacedSpeaker {
   x: number
   /** Metres along the room. */
   y: number
+  /** Metres above the floor. */
+  z: number
 }
 
 /** The next free label: S1, S2, ... (one more than the highest in use). */
@@ -70,6 +76,7 @@ export function createSpeaker(
     linkedMainId: null,
     muted: false,
     ...position,
+    z: clampHeight(role === 'main' ? DEFAULT_MAIN_HEIGHT_M : DEFAULT_DELAY_HEIGHT_M, room),
   }
 }
 
@@ -89,11 +96,13 @@ export function changeModel(speaker: PlacedSpeaker, model: SpeakerModel): Placed
 
 /**
  * Every item (speaker or listener) moved inside the room, e.g. after the
- * room is made smaller. Items already inside are returned unchanged.
+ * room is made smaller or the ceiling lower. Items already inside are
+ * returned unchanged.
  */
-export function keepInsideRoom<T extends Point>(items: readonly T[], room: Room): T[] {
+export function keepInsideRoom<T extends Point3>(items: readonly T[], room: Room): T[] {
   return items.map((s) => {
     const p = clampToRoom(s, room)
-    return p.x === s.x && p.y === s.y ? s : { ...s, ...p }
+    const z = clampHeight(s.z, room)
+    return p.x === s.x && p.y === s.y && z === s.z ? s : { ...s, ...p, z }
   })
 }

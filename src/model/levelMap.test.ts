@@ -6,7 +6,7 @@ import { bandIndex, buildLevelMap, cellSizeFor, LEVEL_BANDS, levelAt } from './l
 import type { PlacedSpeaker } from './speakers'
 
 const models = example.speakers as SpeakerModel[]
-const room = { widthM: 20, lengthM: 30 }
+const room = { widthM: 20, lengthM: 30, heightM: 8 }
 const speaker: PlacedSpeaker = {
   id: 's',
   label: 'S1',
@@ -18,7 +18,9 @@ const speaker: PlacedSpeaker = {
   muted: false,
   x: 10,
   y: 0,
+  z: 4,
 }
+const EAR_M = 1.2
 
 describe('cellSizeFor', () => {
   it('gives about 60 squares along the longer wall', () => {
@@ -26,12 +28,12 @@ describe('cellSizeFor', () => {
   })
 
   it('never goes below 0.25 m in a small room', () => {
-    expect(cellSizeFor({ widthM: 3, lengthM: 4 })).toBe(0.25)
+    expect(cellSizeFor({ widthM: 3, lengthM: 4, heightM: 8 })).toBe(0.25)
   })
 })
 
 describe('buildLevelMap', () => {
-  const map = buildLevelMap(room, [speaker], models)
+  const map = buildLevelMap(room, [speaker], models, EAR_M)
 
   it('covers the whole room', () => {
     expect(map.cols).toBe(40)
@@ -39,10 +41,15 @@ describe('buildLevelMap', () => {
     expect(map.levels).toHaveLength(40 * 60)
   })
 
-  it('uses the same formula as everywhere else, at each square centre', () => {
-    // Square at column 19, row 15 has its centre at (9.75, 7.75).
-    const d = Math.hypot(9.75 - 10, 7.75 - 0)
+  it('uses the same formula as everywhere else, at each square centre at ear height', () => {
+    // Square at column 19, row 15 has its centre at (9.75, 7.75), 1.2 m up; the speaker is 4 m up.
+    const d = Math.hypot(9.75 - 10, 7.75 - 0, EAR_M - 4)
     expect(levelAt(map, 9.9, 7.9)).toBeCloseTo(splAtDistance(97, 100, d), 6)
+  })
+
+  it('is louder at ear height closer to the speaker (standing under it vs sitting)', () => {
+    const standing = buildLevelMap(room, [speaker], models, 1.7)
+    expect(levelAt(standing, 10, 1) as number).toBeGreaterThan(levelAt(map, 10, 1) as number)
   })
 
   it('is louder near the speaker than at the back wall', () => {
@@ -50,7 +57,7 @@ describe('buildLevelMap', () => {
   })
 
   it('is empty (null everywhere) with no speakers', () => {
-    expect(buildLevelMap(room, [], models).levels.every((v) => v === null)).toBe(true)
+    expect(buildLevelMap(room, [], models, EAR_M).levels.every((v) => v === null)).toBe(true)
   })
 })
 

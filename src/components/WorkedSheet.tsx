@@ -57,7 +57,7 @@ export function WorkedSheet({ room, speakers, listeners, objects, models, temper
       <header>
         <h1>Speaker Planner: worked sheet</h1>
         <p>
-          Printed {today}. Room {room.widthM} m wide × {room.lengthM} m long. Air temperature{' '}
+          Printed {today}. Room {room.widthM} m wide × {room.lengthM} m long × {room.heightM} m high. Air temperature{' '}
           {temperatureC} °C. Precedence offset {offsetMs} ms.
         </p>
       </header>
@@ -98,6 +98,7 @@ export function WorkedSheet({ room, speakers, listeners, objects, models, temper
                 <th>Delay setting</th>
                 <th>x</th>
                 <th>y</th>
+                <th>z (height)</th>
               </tr>
             </thead>
             <tbody>
@@ -125,6 +126,7 @@ export function WorkedSheet({ room, speakers, listeners, objects, models, temper
                     </td>
                     <td>{s.x.toFixed(2)} m</td>
                     <td>{s.y.toFixed(2)} m</td>
+                    <td>{s.z.toFixed(2)} m</td>
                   </tr>
                 )
               })}
@@ -144,6 +146,7 @@ export function WorkedSheet({ room, speakers, listeners, objects, models, temper
                 <th>Listener</th>
                 <th>x</th>
                 <th>y</th>
+                <th>z (height)</th>
               </tr>
             </thead>
             <tbody>
@@ -152,6 +155,7 @@ export function WorkedSheet({ room, speakers, listeners, objects, models, temper
                   <td>{l.label}</td>
                   <td>{l.x.toFixed(2)} m</td>
                   <td>{l.y.toFixed(2)} m</td>
+                  <td>{l.z.toFixed(2)} m</td>
                 </tr>
               ))}
             </tbody>
@@ -242,7 +246,10 @@ export function WorkedSheet({ room, speakers, listeners, objects, models, temper
           <li>
             Speakers radiate equally in all directions. Coverage angles are not used.
           </li>
-          <li>The room is a flat, top-down rectangle. Height is ignored; distances are horizontal.</li>
+          <li>
+            The room is a box with a flat floor. Heights (z) are measured from the floor, and
+            distances are straight lines through the air: √(dx² + dy² + dz²).
+          </li>
           <li>Objects in the room (stage, bar and so on) do not block or absorb sound.</li>
           <li>
             Levels from several speakers are added as power (incoherent sum), so two equal levels

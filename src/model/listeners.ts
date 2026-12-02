@@ -2,7 +2,7 @@
  * Listener positions: places in the room where we want to know the level.
  * Pure functions only. Positions are in metres from the bottom-left corner.
  */
-import { clampToRoom, distance, type Room } from '../acoustics/geometry'
+import { clampHeight, clampToRoom, distance3d, type Room } from '../acoustics/geometry'
 import { combineLevels, splAtDistance } from '../acoustics/acoustics'
 import type { SpeakerModel } from './library'
 import type { PlacedSpeaker } from './speakers'
@@ -14,7 +14,12 @@ export interface Listener {
   x: number
   /** Metres along the room. */
   y: number
+  /** Ear height, metres above the floor. */
+  z: number
 }
+
+/** A seated listener's ears are about 1.2 m above the floor. */
+export const DEFAULT_EAR_HEIGHT_M = 1.2
 
 /** The next free label: L1, L2, ... */
 export function nextListenerLabel(listeners: readonly Listener[]): string {
@@ -29,7 +34,7 @@ export function nextListenerLabel(listeners: readonly Listener[]): string {
 export function createListener(listeners: readonly Listener[], room: Room, id: string): Listener {
   const nudgeM = listeners.length % 5
   const position = clampToRoom({ x: room.widthM / 2 + nudgeM, y: room.lengthM * 0.25 }, room)
-  return { id, label: nextListenerLabel(listeners), ...position }
+  return { id, label: nextListenerLabel(listeners), ...position, z: clampHeight(DEFAULT_EAR_HEIGHT_M, room) }
 }
 
 /** What one speaker gives one listener. splDb is null when it can't be worked out. */
@@ -56,7 +61,7 @@ export function levelsAtListener(
 ): ListenerLevels {
   const rows = speakers.map((speaker): SpeakerLevel => {
     const model = models.find((m) => m.id === speaker.modelId)
-    const distanceM = distance(listener, speaker)
+    const distanceM = distance3d(listener, speaker)
     if (!model) {
       return { speaker, model, distanceM, splDb: null, problem: 'Its speaker model is missing.' }
     }

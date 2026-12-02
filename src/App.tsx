@@ -35,7 +35,12 @@ import { record, redo, startHistory, undo } from './model/history'
 import { buildLevelMap, LEVEL_BANDS } from './model/levelMap'
 import { suggestionFromRoom } from './model/listeningTest'
 import { mergeLibrary, parseLibrary, parseLibraryText, type SpeakerModel } from './model/library'
-import { createListener, levelsAtListener, type Listener } from './model/listeners'
+import {
+  createListener,
+  DEFAULT_EAR_HEIGHT_M,
+  levelsAtListener,
+  type Listener,
+} from './model/listeners'
 import { createObject, keepObjectInside, type RoomObject } from './model/objects'
 import { DEFAULT_HEADROOM_DB, DEFAULT_TARGET_DB, powerNeeds } from './model/power'
 import {
@@ -50,6 +55,8 @@ import { arrivals, emitTimes } from './model/waves'
 
 const MIN_ROOM_M = 1
 const MAX_ROOM_M = 200
+const MIN_CEILING_M = 2
+const MAX_CEILING_M = 50
 const MIN_TEMPERATURE_C = -20
 const MAX_TEMPERATURE_C = 50
 
@@ -70,17 +77,20 @@ interface Plan {
   /** Level to reach at every listener, in dB. */
   targetDb: number
   headroomDb: number
+  /** Height the level map is worked out at, in metres above the floor. */
+  mapEarHeightM: number
   speakers: PlacedSpeaker[]
   listeners: Listener[]
   objects: RoomObject[]
 }
 
 const START_PLAN: Plan = {
-  room: { widthM: 20, lengthM: 30 },
+  room: { widthM: 20, lengthM: 30, heightM: 8 },
   temperatureC: 20,
   offsetMs: DEFAULT_OFFSET_MS,
   targetDb: DEFAULT_TARGET_DB,
   headroomDb: DEFAULT_HEADROOM_DB,
+  mapEarHeightM: DEFAULT_EAR_HEIGHT_M,
   speakers: [],
   listeners: [],
   objects: [],
@@ -107,7 +117,8 @@ function isTyping(e: KeyboardEvent): boolean {
 function App() {
   const [history, setHistory] = useState(() => startHistory(START_PLAN))
   const plan = history.present
-  const { room, temperatureC, offsetMs, targetDb, headroomDb, speakers, listeners, objects } = plan
+  const { room, temperatureC, offsetMs, targetDb, headroomDb, mapEarHeightM, speakers, listeners, objects } =
+    plan
   const [models, setModels] = useState<SpeakerModel[]>(startingLibrary)
   const [chosenModelId, setChosenModelId] = useState(() => models[0].id)
   const [importMessage, setImportMessage] = useState<ImportMessage>(null)
@@ -136,8 +147,8 @@ function App() {
     ? delaysAtListener(activeListener, audible, temperatureC, offsetMs)
     : null
   const levelMap = useMemo(
-    () => (showLevelMap ? buildLevelMap(room, audible, models) : null),
-    [showLevelMap, room, audible, models],
+    () => (showLevelMap ? buildLevelMap(room, audible, models, mapEarHeightM) : null),
+    [showLevelMap, room, audible, models, mapEarHeightM],
   )
   const speedMps = speedOfSound(temperatureC)
   const emit = emitTimes(audible, wavesUseDelays)
@@ -177,6 +188,7 @@ function App() {
         speakers: keepInsideRoom(p.speakers, next),
         listeners: keepInsideRoom(p.listeners, next),
         objects: p.objects.map((o) => keepObjectInside(o, next)),
+        mapEarHeightM: Math.min(p.mapEarHeightM, next.heightM),
       }
     })
   }
@@ -513,6 +525,14 @@ function App() {
                     onChange={(lengthM) => resizeRoom({ lengthM })}
                   />
                   <NumberField
+                    label="Ceiling (m)"
+                    value={room.heightM}
+                    min={MIN_CEILING_M}
+                    max={MAX_CEILING_M}
+                    commitOnBlur
+                    onChange={(heightM) => resizeRoom({ heightM })}
+                  />
+                  <NumberField
                     label="Air temp (°C)"
                     value={temperatureC}
                     min={MIN_TEMPERATURE_C}
@@ -608,8 +628,18 @@ function App() {
                       </li>
                     ))}
                   </ul>
+                  <NumberField
+                    label="Map ear height (m)"
+                    value={mapEarHeightM}
+                    min={0}
+                    max={room.heightM}
+                    step={0.1}
+                    decimals={2}
+                    onChange={(h) => change('map-height', (p) => ({ ...p, mapEarHeightM: h }))}
+                  />
                   <p className="hint">
-                    Each square shows the level at its centre. Same formula as the results panel; no
+                    Each square shows the level at its centre, {mapEarHeightM} m above the floor
+                    (1.2 m is a seated ear, 1.7 m standing). Same formula as the results panel; no
                     walls or reflections.
                   </p>
                 </div>
