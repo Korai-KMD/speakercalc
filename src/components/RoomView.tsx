@@ -1,15 +1,25 @@
 import { useRef, type PointerEvent } from 'react'
-import { clampToRoom, type Point, type Room } from '../acoustics/geometry'
+import { clampToRoom, distance, type Point, type Room } from '../acoustics/geometry'
 import type { SpeakerModel } from '../model/library'
+import type { Listener } from '../model/listeners'
 import type { PlacedSpeaker } from '../model/speakers'
+
+export type ItemKind = 'speaker' | 'listener'
+export interface Selection {
+  kind: ItemKind
+  id: string
+}
 
 interface Props {
   room: Room
   speakers: readonly PlacedSpeaker[]
+  listeners: readonly Listener[]
   models: readonly SpeakerModel[]
-  selectedId: string | null
-  onSelect: (id: string | null) => void
-  onMove: (id: string, position: Point) => void
+  selection: Selection | null
+  /** The listener whose lines to each speaker are drawn. */
+  activeListenerId: string | null
+  onSelect: (selection: Selection | null) => void
+  onMove: (kind: ItemKind, id: string, position: Point) => void
 }
 
 /**
@@ -17,42 +27,58 @@ interface Props {
  * sees pixels. Room y runs up from the bottom wall; SVG y runs down, so
  * svgY = lengthM - y. That flip happens only in this file.
  */
-export function RoomView({ room, speakers, models, selectedId, onSelect, onMove }: Props) {
+export function RoomView({
+  room,
+  speakers,
+  listeners,
+  models,
+  selection,
+  activeListenerId,
+  onSelect,
+  onMove,
+}: Props) {
   const svgRef = useRef<SVGSVGElement>(null)
-  const draggingId = useRef<string | null>(null)
+  const dragging = useRef<Selection | null>(null)
 
   const { widthM, lengthM } = room
-  // Everything drawn on top (labels, speaker symbols) scales with the room.
+  // Everything drawn on top (labels, symbols) scales with the room.
   const unit = Math.max(widthM, lengthM) / 40
   const margin = unit * 4
   const gridStepM = Math.max(widthM, lengthM) > 60 ? 5 : Math.max(widthM, lengthM) > 30 ? 2 : 1
   const toSvgY = (y: number) => lengthM - y
+  const size = unit * 1.2
 
   /** Pointer position in room metres. */
   function pointerToRoom(e: PointerEvent): Point | null {
-    const svg = svgRef.current
-    const ctm = svg?.getScreenCTM()
-    if (!svg || !ctm) return null
+    const ctm = svgRef.current?.getScreenCTM()
+    if (!ctm) return null
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse())
     return { x: p.x, y: lengthM - p.y }
   }
 
-  function startDrag(e: PointerEvent<SVGGElement>, id: string) {
-    e.stopPropagation()
-    e.currentTarget.setPointerCapture(e.pointerId)
-    draggingId.current = id
-    onSelect(id)
+  function dragHandlers(kind: ItemKind, id: string) {
+    return {
+      onPointerDown: (e: PointerEvent<SVGGElement>) => {
+        e.stopPropagation()
+        e.currentTarget.setPointerCapture(e.pointerId)
+        dragging.current = { kind, id }
+        onSelect({ kind, id })
+      },
+      onPointerMove: (e: PointerEvent<SVGGElement>) => {
+        if (!dragging.current) return
+        const p = pointerToRoom(e)
+        if (p) onMove(dragging.current.kind, dragging.current.id, clampToRoom(p, room))
+      },
+      onPointerUp: () => {
+        dragging.current = null
+      },
+      onPointerCancel: () => {
+        dragging.current = null
+      },
+    }
   }
 
-  function drag(e: PointerEvent<SVGGElement>) {
-    if (!draggingId.current) return
-    const p = pointerToRoom(e)
-    if (p) onMove(draggingId.current, clampToRoom(p, room))
-  }
-
-  function endDrag() {
-    draggingId.current = null
-  }
+  const isSelected = (kind: ItemKind, id: string) => selection?.kind === kind && selection.id === id
 
   const gridLines = []
   for (let x = gridStepM; x < widthM; x += gridStepM) {
@@ -62,7 +88,8 @@ export function RoomView({ room, speakers, models, selectedId, onSelect, onMove 
     gridLines.push(<line key={`y${y}`} x1={0} y1={toSvgY(y)} x2={widthM} y2={toSvgY(y)} />)
   }
 
-  const size = unit * 1.2
+  const activeListener = listeners.find((l) => l.id === activeListenerId)
+
   return (
     <figure className="room-figure">
       <svg
@@ -70,7 +97,7 @@ export function RoomView({ room, speakers, models, selectedId, onSelect, onMove 
         className="room-svg"
         viewBox={`${-margin} ${-margin} ${widthM + margin * 2} ${lengthM + margin * 2}`}
         role="img"
-        aria-label={`Room ${widthM} m wide and ${lengthM} m long, with ${speakers.length} speakers`}
+        aria-label={`Room ${widthM} m wide and ${lengthM} m long, with ${speakers.length} speakers and ${listeners.length} listeners`}
         onPointerDown={() => onSelect(null)}
       >
         <rect className="room-floor" x={0} y={0} width={widthM} height={lengthM} />
@@ -111,23 +138,46 @@ export function RoomView({ room, speakers, models, selectedId, onSelect, onMove 
           Grid: {gridStepM} m
         </text>
 
+        {/* Lines from the active listener to every speaker, with the distance. */}
+        {activeListener && (
+          <g className="sight-lines">
+            {speakers.map((s) => {
+              const dM = distance(activeListener, s)
+              const midX = (s.x + activeListener.x) / 2
+              const midY = toSvgY((s.y + activeListener.y) / 2)
+              return (
+                <g key={s.id}>
+                  <line
+                    x1={activeListener.x}
+                    y1={toSvgY(activeListener.y)}
+                    x2={s.x}
+                    y2={toSvgY(s.y)}
+                    strokeWidth={unit * 0.06}
+                    strokeDasharray={`${unit * 0.4} ${unit * 0.25}`}
+                  />
+                  <text x={midX} y={midY - unit * 0.3} fontSize={unit * 0.6}>
+                    {dM.toFixed(2)} m
+                  </text>
+                </g>
+              )
+            })}
+          </g>
+        )}
+
         {speakers.map((s) => {
-          const selected = s.id === selectedId
+          const selected = isSelected('speaker', s.id)
           const model = models.find((m) => m.id === s.modelId)
           return (
             <g
               key={s.id}
               className={`speaker speaker-${s.role}${selected ? ' is-selected' : ''}`}
               transform={`translate(${s.x} ${toSvgY(s.y)})`}
-              onPointerDown={(e) => startDrag(e, s.id)}
-              onPointerMove={drag}
-              onPointerUp={endDrag}
-              onPointerCancel={endDrag}
+              {...dragHandlers('speaker', s.id)}
             >
               <title>{`${s.label} (${s.role}), ${s.x.toFixed(2)} m across, ${s.y.toFixed(2)} m along`}</title>
               {selected && (
                 <rect
-                  className="speaker-selection"
+                  className="item-selection"
                   x={-size}
                   y={-size}
                   width={size * 2}
@@ -136,7 +186,7 @@ export function RoomView({ room, speakers, models, selectedId, onSelect, onMove 
                   strokeDasharray={`${unit * 0.3} ${unit * 0.2}`}
                 />
               )}
-              {/* Main = solid square, delay = diamond: tell apart in black and white too. */}
+              {/* Main = square, delay = diamond: tell apart in black and white too. */}
               <rect
                 className="speaker-symbol"
                 x={-size / 2}
@@ -146,12 +196,41 @@ export function RoomView({ room, speakers, models, selectedId, onSelect, onMove 
                 transform={s.role === 'delay' ? 'rotate(45)' : undefined}
               />
               {/* Bigger invisible target so speakers are easy to grab. */}
-              <circle className="speaker-hit" r={size * 1.2} />
-              <text className="speaker-label" y={-size * 1.6} fontSize={unit * 0.9}>
+              <circle className="hit-area" r={size * 1.2} />
+              <text className="item-label" y={-size * 1.6} fontSize={unit * 0.9}>
                 {s.label}
               </text>
-              <text className="speaker-detail" y={-size * 0.85} fontSize={unit * 0.6}>
+              <text className="item-detail" y={-size * 0.85} fontSize={unit * 0.6}>
                 {model?.model ?? 'Unknown model'}, {Math.round(s.powerW)} W
+              </text>
+            </g>
+          )
+        })}
+
+        {listeners.map((l) => {
+          const selected = isSelected('listener', l.id)
+          const active = l.id === activeListenerId
+          return (
+            <g
+              key={l.id}
+              className={`listener${active ? ' is-active' : ''}`}
+              transform={`translate(${l.x} ${toSvgY(l.y)})`}
+              {...dragHandlers('listener', l.id)}
+            >
+              <title>{`${l.label} (listener), ${l.x.toFixed(2)} m across, ${l.y.toFixed(2)} m along`}</title>
+              {selected && (
+                <circle
+                  className="item-selection"
+                  r={size * 1.1}
+                  strokeWidth={unit * 0.12}
+                  strokeDasharray={`${unit * 0.3} ${unit * 0.2}`}
+                />
+              )}
+              {/* Listener = circle, so it differs from both speaker shapes. */}
+              <circle className="listener-symbol" r={size * 0.6} strokeWidth={unit * 0.2} />
+              <circle className="hit-area" r={size * 1.2} />
+              <text className="item-label" y={size * 1.9} fontSize={unit * 0.9}>
+                {l.label}
               </text>
             </g>
           )

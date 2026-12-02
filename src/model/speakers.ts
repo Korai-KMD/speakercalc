@@ -3,7 +3,7 @@
  * so they can be tested without a screen. Positions are in metres from the
  * room's bottom-left corner.
  */
-import { clampToRoom, type Room } from '../acoustics/geometry'
+import { clampToRoom, type Point, type Room } from '../acoustics/geometry'
 import type { SpeakerModel } from './library'
 
 export type SpeakerRole = 'main' | 'delay'
@@ -64,9 +64,12 @@ export function changeModel(speaker: PlacedSpeaker, model: SpeakerModel): Placed
   }
 }
 
-/** Every speaker moved inside the room, e.g. after the room is made smaller. */
-export function keepInsideRoom(speakers: readonly PlacedSpeaker[], room: Room): PlacedSpeaker[] {
-  return speakers.map((s) => {
+/**
+ * Every item (speaker or listener) moved inside the room, e.g. after the
+ * room is made smaller. Items already inside are returned unchanged.
+ */
+export function keepInsideRoom<T extends Point>(items: readonly T[], room: Room): T[] {
+  return items.map((s) => {
     const p = clampToRoom(s, room)
     return p.x === s.x && p.y === s.y ? s : { ...s, ...p }
   })

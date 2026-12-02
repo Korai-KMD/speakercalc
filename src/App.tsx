@@ -1,12 +1,15 @@
-import { Plus, Ruler, Speaker } from 'lucide-react'
+import { Plus, Ruler, Speaker, UserPlus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import exampleLibrary from '../data/speakers.example.json'
 import type { Point, Room } from './acoustics/geometry'
 import { LibraryPanel } from './components/LibraryPanel'
+import { ListenerPanel } from './components/ListenerPanel'
 import { NumberField } from './components/NumberField'
-import { RoomView } from './components/RoomView'
+import { ResultsPanel } from './components/ResultsPanel'
+import { RoomView, type ItemKind, type Selection } from './components/RoomView'
 import { SpeakerPanel } from './components/SpeakerPanel'
 import { mergeLibrary, parseLibrary, parseLibraryText, type SpeakerModel } from './model/library'
+import { createListener, levelsAtListener, type Listener } from './model/listeners'
 import {
   changeModel,
   createSpeaker,
@@ -33,25 +36,49 @@ function App() {
   const [chosenModelId, setChosenModelId] = useState(() => models[0].id)
   const [importMessage, setImportMessage] = useState<ImportMessage>(null)
   const [speakers, setSpeakers] = useState<PlacedSpeaker[]>([])
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [listeners, setListeners] = useState<Listener[]>([])
+  const [selection, setSelection] = useState<Selection | null>(null)
+  // The listener shown in the results. Stays put while you select speakers.
+  const [activeListenerId, setActiveListenerId] = useState<string | null>(null)
 
-  const selected = speakers.find((s) => s.id === selectedId) ?? null
+  const selectedSpeaker =
+    selection?.kind === 'speaker' ? (speakers.find((s) => s.id === selection.id) ?? null) : null
+  const selectedListener =
+    selection?.kind === 'listener' ? (listeners.find((l) => l.id === selection.id) ?? null) : null
+  const activeListener = listeners.find((l) => l.id === activeListenerId) ?? null
+  const levels = activeListener ? levelsAtListener(activeListener, speakers, models) : null
+
+  function select(next: Selection | null) {
+    setSelection(next)
+    if (next?.kind === 'listener') setActiveListenerId(next.id)
+  }
 
   function resizeRoom(changes: Partial<Room>) {
     const next = { ...room, ...changes }
     setRoom(next)
     setSpeakers((list) => keepInsideRoom(list, next))
+    setListeners((list) => keepInsideRoom(list, next))
   }
 
   function addSpeaker(role: SpeakerRole) {
     const model = models.find((m) => m.id === chosenModelId) ?? models[0]
     const speaker = createSpeaker(speakers, role, model, room, crypto.randomUUID())
     setSpeakers([...speakers, speaker])
-    setSelectedId(speaker.id)
+    select({ kind: 'speaker', id: speaker.id })
+  }
+
+  function addListener() {
+    const listener = createListener(listeners, room, crypto.randomUUID())
+    setListeners([...listeners, listener])
+    select({ kind: 'listener', id: listener.id })
   }
 
   function updateSpeaker(id: string, changes: Partial<PlacedSpeaker>) {
     setSpeakers((list) => list.map((s) => (s.id === id ? { ...s, ...changes } : s)))
+  }
+
+  function updateListener(id: string, changes: Partial<Listener>) {
+    setListeners((list) => list.map((l) => (l.id === id ? { ...l, ...changes } : l)))
   }
 
   function setSpeakerModel(id: string, modelId: string) {
@@ -60,13 +87,19 @@ function App() {
     setSpeakers((list) => list.map((s) => (s.id === id ? changeModel(s, model) : s)))
   }
 
-  function moveSpeaker(id: string, position: Point) {
-    updateSpeaker(id, position)
+  function move(kind: ItemKind, id: string, position: Point) {
+    if (kind === 'speaker') updateSpeaker(id, position)
+    else updateListener(id, position)
   }
 
-  function deleteSpeaker(id: string) {
-    setSpeakers((list) => list.filter((s) => s.id !== id))
-    setSelectedId(null)
+  function deleteItem(item: Selection) {
+    if (item.kind === 'speaker') {
+      setSpeakers((list) => list.filter((s) => s.id !== item.id))
+    } else {
+      setListeners((list) => list.filter((l) => l.id !== item.id))
+      setActiveListenerId((current) => (current === item.id ? null : current))
+    }
+    setSelection(null)
   }
 
   async function importFile(file: File) {
@@ -92,21 +125,24 @@ function App() {
       }),
     )
     const n = result.models.length
-    setImportMessage({ kind: 'ok', text: `Imported ${n} speaker model${n === 1 ? '' : 's'} from "${file.name}".` })
+    setImportMessage({
+      kind: 'ok',
+      text: `Imported ${n} speaker model${n === 1 ? '' : 's'} from "${file.name}".`,
+    })
   }
 
-  // Delete or Backspace removes the selected speaker, unless you are typing.
+  // Delete or Backspace removes the selected item, unless you are typing.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (!selectedId || (e.key !== 'Delete' && e.key !== 'Backspace')) return
+      if (!selection || (e.key !== 'Delete' && e.key !== 'Backspace')) return
       const target = e.target as HTMLElement
       if (target.closest('input, select, textarea, button')) return
       e.preventDefault()
-      deleteSpeaker(selectedId)
+      deleteItem(selection)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [selectedId])
+  }, [selection])
 
   return (
     <div className="app">
@@ -121,6 +157,9 @@ function App() {
           <button type="button" className="button" onClick={() => addSpeaker('delay')}>
             <Plus size={16} aria-hidden="true" /> Add delay speaker
           </button>
+          <button type="button" className="button" onClick={addListener}>
+            <UserPlus size={16} aria-hidden="true" /> Add listener
+          </button>
         </div>
       </header>
 
@@ -134,14 +173,27 @@ function App() {
             importMessage={importMessage}
             onDismissMessage={() => setImportMessage(null)}
           />
-          <SpeakerPanel
-            speaker={selected}
-            models={models}
-            room={room}
-            onChange={(changes) => selected && updateSpeaker(selected.id, changes)}
-            onChangeModel={(modelId) => selected && setSpeakerModel(selected.id, modelId)}
-            onDelete={() => selected && deleteSpeaker(selected.id)}
-          />
+          {selectedListener ? (
+            <ListenerPanel
+              listener={selectedListener}
+              room={room}
+              onChange={(changes) => updateListener(selectedListener.id, changes)}
+              onDelete={() => deleteItem({ kind: 'listener', id: selectedListener.id })}
+            />
+          ) : (
+            <SpeakerPanel
+              speaker={selectedSpeaker}
+              models={models}
+              room={room}
+              onChange={(changes) => selectedSpeaker && updateSpeaker(selectedSpeaker.id, changes)}
+              onChangeModel={(modelId) =>
+                selectedSpeaker && setSpeakerModel(selectedSpeaker.id, modelId)
+              }
+              onDelete={() =>
+                selectedSpeaker && deleteItem({ kind: 'speaker', id: selectedSpeaker.id })
+              }
+            />
+          )}
         </aside>
 
         <section className="panel room-panel">
@@ -172,10 +224,12 @@ function App() {
           <RoomView
             room={room}
             speakers={speakers}
+            listeners={listeners}
             models={models}
-            selectedId={selectedId}
-            onSelect={setSelectedId}
-            onMove={moveSpeaker}
+            selection={selection}
+            activeListenerId={activeListenerId}
+            onSelect={select}
+            onMove={move}
           />
 
           {speakers.length === 0 && (
@@ -185,14 +239,14 @@ function App() {
           <ul className="legend">
             <li>
               <svg viewBox="-1 -1 2 2" aria-hidden="true">
-                <rect className="speaker-main-swatch" x={-0.7} y={-0.7} width={1.4} height={1.4} />
+                <rect className="legend-main" x={-0.7} y={-0.7} width={1.4} height={1.4} />
               </svg>
               Main speaker (red square)
             </li>
             <li>
               <svg viewBox="-1 -1 2 2" aria-hidden="true">
                 <rect
-                  className="speaker-delay-swatch"
+                  className="legend-delay"
                   x={-0.6}
                   y={-0.6}
                   width={1.2}
@@ -202,8 +256,18 @@ function App() {
               </svg>
               Delay speaker (dark diamond)
             </li>
+            <li>
+              <svg viewBox="-1 -1 2 2" aria-hidden="true">
+                <circle className="legend-listener" r={0.6} strokeWidth={0.25} />
+              </svg>
+              Listener (blue circle)
+            </li>
           </ul>
         </section>
+
+        <aside className="results">
+          <ResultsPanel listener={activeListener} levels={levels} />
+        </aside>
       </div>
     </div>
   )
