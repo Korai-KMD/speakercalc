@@ -1,0 +1,115 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+2 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Length 3405 >>
+stream
+BT /F2 18 Tf 56 772.0 Td (Speaker Planner - hand calculations) Tj ET
+BT /F1 10.5 Tf 56 758.0 Td (Worked answers to the exercises in docs/acoustics.md, using the rules in CLAUDE.md.) Tj ET
+BT /F1 10.5 Tf 56 744.0 Td (Answers are rounded to 1 decimal place for dB and ms. Working keeps full precision.) Tj ET
+BT /F1 10.5 Tf 56 730.0 Td (Prepared by Claude. A person must check each answer with a calculator before it) Tj ET
+BT /F1 10.5 Tf 56 716.0 Td (goes into src/acoustics/hand-calculations.json and is signed in checkedBy.) Tj ET
+BT /F2 12 Tf 56 688.0 Td (Speed of sound at 20 °C   \(id: speed-of-sound-20c\)) Tj ET
+BT /F3 10 Tf 70 674.5 Td (c = 331.3 + 0.606 × T) Tj ET
+BT /F3 10 Tf 70 661.0 Td (c = 331.3 + 0.606 × 20 = 331.3 + 12.12 = 343.42 m/s) Tj ET
+BT /F2 11 Tf 56 645.0 Td (Answer: 343.4 m/s) Tj ET
+BT /F2 12 Tf 56 617.0 Td (Exercise 1: 97 dB, 100 W, 8 m   \(id: exercise-1\)) Tj ET
+BT /F3 10 Tf 70 603.5 Td (SPL = sensitivity + 10 × log10\(power\) - 20 × log10\(distance\)) Tj ET
+BT /F3 10 Tf 70 590.0 Td (10 × log10\(100\) = 20.00      20 × log10\(8\) = 18.06) Tj ET
+BT /F3 10 Tf 70 576.5 Td (SPL = 97 + 20.00 - 18.06 = 98.94 dB) Tj ET
+BT /F2 11 Tf 56 560.5 Td (Answer: 98.9 dB) Tj ET
+BT /F2 12 Tf 56 532.5 Td (Exercise 2: same speaker at 16 m   \(id: exercise-2\)) Tj ET
+BT /F3 10 Tf 70 519.0 Td (20 × log10\(16\) = 24.08) Tj ET
+BT /F3 10 Tf 70 505.5 Td (SPL = 97 + 20.00 - 24.08 = 92.92 dB) Tj ET
+BT /F2 11 Tf 56 489.5 Td (Answer: 92.9 dB   \(6.0 dB quieter than exercise 1\)) Tj ET
+BT /F1 10.5 Tf 56 475.5 Td (Why: the distance doubled. Inverse square law: every doubling of distance) Tj ET
+BT /F1 10.5 Tf 56 461.5 Td (spreads the sound over 4× the area, which is -6 dB \(20 × log10\(2\) = 6.02\).) Tj ET
+BT /F2 12 Tf 56 433.5 Td (Exercise 3a: 95 dB + 95 dB   \(id: exercise-3a\)) Tj ET
+BT /F3 10 Tf 70 420.0 Td (total = 10 × log10\(10^\(95/10\) + 10^\(95/10\)\)) Tj ET
+BT /F3 10 Tf 70 406.5 Td (      = 10 × log10\(2 × 10^9.5\) = 95 + 10 × log10\(2\) = 95 + 3.01) Tj ET
+BT /F2 11 Tf 56 390.5 Td (Answer: 98.0 dB   \(two equal levels add 3 dB\)) Tj ET
+BT /F2 12 Tf 56 362.5 Td (Exercise 3b: 95 dB + 85 dB   \(id: exercise-3b\)) Tj ET
+BT /F3 10 Tf 70 349.0 Td (total = 10 × log10\(10^9.5 + 10^8.5\)) Tj ET
+BT /F3 10 Tf 70 335.5 Td (      = 95 + 10 × log10\(1 + 0.1\) = 95 + 0.41) Tj ET
+BT /F2 11 Tf 56 319.5 Td (Answer: 95.4 dB   \(a speaker 10 dB quieter adds under half a dB\)) Tj ET
+BT /F2 12 Tf 56 291.5 Td (Exercise 4: main 20 m, delay 5 m, 20 °C, 15 ms offset   \(id: exercise-4\)) Tj ET
+BT /F3 10 Tf 70 278.0 Td (delay = \(d main - d delay\) ÷ c × 1000 + offset) Tj ET
+BT /F3 10 Tf 70 264.5 Td (      = \(20 - 5\) ÷ 343.42 × 1000 + 15) Tj ET
+BT /F3 10 Tf 70 251.0 Td (      = 43.68 + 15) Tj ET
+BT /F2 11 Tf 56 235.0 Td (Answer: 58.7 ms) Tj ET
+BT /F2 12 Tf 56 207.0 Td (Exercise 5: the same at 35 °C   \(id: exercise-5\)) Tj ET
+BT /F3 10 Tf 70 193.5 Td (c = 331.3 + 0.606 × 35 = 352.51 m/s) Tj ET
+BT /F3 10 Tf 70 180.0 Td (delay = 15 ÷ 352.51 × 1000 + 15 = 42.55 + 15) Tj ET
+BT /F2 11 Tf 56 164.0 Td (Answer: 57.6 ms   \(1.1 ms shorter than at 20 °C\)) Tj ET
+BT /F1 10.5 Tf 56 150.0 Td (Shorter, because sound travels faster in warm air. Nobody would notice: 1.1 ms) Tj ET
+BT /F1 10.5 Tf 56 136.0 Td (is far smaller than the 10-20 ms precedence offset, so the sound still seems to) Tj ET
+BT /F1 10.5 Tf 56 122.0 Td (come from the stage.) Tj ET
+BT /F1 9 Tf 280 25 Td (Page 1 of 2) Tj ET
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 8 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 1 0 R /F2 2 0 R /F3 3 0 R >> >> /Contents 4 0 R >>
+endobj
+6 0 obj
+<< /Length 2120 >>
+stream
+BT /F2 12 Tf 56 780.0 Td (Exercise 6: twice as loud from 100 W   \(id: exercise-6\)) Tj ET
+BT /F1 10.5 Tf 56 766.0 Td (Assumption: 'twice as loud' = +10 dB \(the textbook figure\). If you choose +9 dB) Tj ET
+BT /F1 10.5 Tf 56 752.0 Td (instead, the power is 100 × 10^0.9 = 794 W.) Tj ET
+BT /F3 10 Tf 70 738.5 Td (power = 100 × 10^\(10/10\) = 100 × 10) Tj ET
+BT /F2 11 Tf 56 722.5 Td (Answer: increase 10 dB, power 1000 W) Tj ET
+BT /F1 10.5 Tf 56 708.5 Td (Cheaper: move the listener closer, or add a delay speaker near them. Halving) Tj ET
+BT /F1 10.5 Tf 56 694.5 Td (the distance gives +6 dB for free, and a nearby speaker needs far less power.) Tj ET
+BT /F2 12 Tf 56 666.5 Td (Exercise 7: EX-12 at 1 m, full 300 W   \(id: exercise-7\)) Tj ET
+BT /F3 10 Tf 70 653.0 Td (SPL = 97 + 10 × log10\(300\) - 20 × log10\(1\)) Tj ET
+BT /F3 10 Tf 70 639.5 Td (    = 97 + 24.77 - 0) Tj ET
+BT /F2 11 Tf 56 623.5 Td (Answer: 121.8 dB) Tj ET
+BT /F1 10.5 Tf 56 609.5 Td (The spec sheet says max SPL 122 dB. Our 121.8 dB agrees to within 0.2 dB, so the) Tj ET
+BT /F1 10.5 Tf 56 595.5 Td (made-up spec line is consistent with its sensitivity and power rating.) Tj ET
+BT /F2 12 Tf 56 567.5 Td (Values to enter in src/acoustics/hand-calculations.json) Tj ET
+BT /F3 10 Tf 70 554.0 Td (speed-of-sound-20c    metresPerSecond       343.4) Tj ET
+BT /F3 10 Tf 70 540.5 Td (exercise-1            splDb                 98.9) Tj ET
+BT /F3 10 Tf 70 527.0 Td (exercise-2            splDb                 92.9) Tj ET
+BT /F3 10 Tf 70 513.5 Td (exercise-3a           totalDb               98.0) Tj ET
+BT /F3 10 Tf 70 500.0 Td (exercise-3b           totalDb               95.4) Tj ET
+BT /F3 10 Tf 70 486.5 Td (exercise-4            delayMs               58.7) Tj ET
+BT /F3 10 Tf 70 473.0 Td (exercise-5            delayMs               57.6) Tj ET
+BT /F3 10 Tf 70 459.5 Td (exercise-6            increaseDb / powerW   10 / 1000) Tj ET
+BT /F3 10 Tf 70 446.0 Td (exercise-7            splDb                 121.8) Tj ET
+BT /F1 10.5 Tf 56 424.0 Td (Checked by: ______________________     Date: ______________) Tj ET
+BT /F1 9 Tf 280 25 Td (Page 2 of 2) Tj ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 8 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 1 0 R /F2 2 0 R /F3 3 0 R >> >> /Contents 6 0 R >>
+endobj
+8 0 obj
+<< /Type /Pages /Kids [5 0 R 7 0 R] /Count 2 >>
+endobj
+9 0 obj
+<< /Type /Catalog /Pages 8 0 R >>
+endobj
+xref
+0 10
+0000000000 65535 f 
+0000000009 00000 n 
+0000000106 00000 n 
+0000000208 00000 n 
+0000000303 00000 n 
+0000003760 00000 n 
+0000003906 00000 n 
+0000006078 00000 n 
+0000006224 00000 n 
+0000006287 00000 n 
+trailer
+<< /Size 10 /Root 9 0 R >>
+startxref
+6336
+%%EOF
