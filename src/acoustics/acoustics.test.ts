@@ -4,6 +4,8 @@ import {
   amplifierPower,
   combineLevels,
   delayTime,
+  distanceLossDb,
+  powerGainDb,
   powerForIncrease,
   speedOfSound,
   splAtDistance,
@@ -93,6 +95,14 @@ describe('SPL at a distance from one speaker', () => {
   it('rises by about 3 dB when the power doubles', () => {
     const rise = splAtDistance(97, 200, 8) - splAtDistance(97, 100, 8)
     expectWithin(rise, 3, tolerance.db)
+  })
+
+  it('is sensitivity + power gain - distance loss (the parts shown on the worked sheet)', () => {
+    expectWithin(
+      splAtDistance(96, 50, 4),
+      96 + powerGainDb(50) - distanceLossDb(4),
+      0.000001,
+    )
   })
 
   it('throws a RangeError at 0 m or 0 W (CLAUDE.md edge cases)', () => {

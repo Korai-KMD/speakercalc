@@ -29,9 +29,19 @@ export function speedOfSound(temperatureC: number): number {
  * Throws a RangeError if power or distance is 0 or less.
  */
 export function splAtDistance(sensitivityDb: number, powerW: number, distanceM: number): number {
+  return sensitivityDb + powerGainDb(powerW) - distanceLossDb(distanceM)
+}
+
+/** Level added by amplifier power, in dB: 10·log10(power). Throws if power is 0 or less. */
+export function powerGainDb(powerW: number): number {
   requirePositive(powerW, 'Power (W)')
+  return 10 * Math.log10(powerW)
+}
+
+/** Level lost over distance (inverse square law), in dB: 20·log10(distance). Throws if 0 or less. */
+export function distanceLossDb(distanceM: number): number {
   requirePositive(distanceM, 'Distance (m)')
-  return sensitivityDb + 10 * Math.log10(powerW) - 20 * Math.log10(distanceM)
+  return 20 * Math.log10(distanceM)
 }
 
 /** Total level in dB from several sources: 10·log10(Σ 10^(L/10)). */

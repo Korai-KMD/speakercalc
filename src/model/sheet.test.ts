@@ -1,0 +1,100 @@
+import { describe, expect, it } from 'vitest'
+import data from '../acoustics/hand-calculations.json'
+import example from '../../data/speakers.example.json'
+import type { SpeakerModel } from './library'
+import type { Listener } from './listeners'
+import { buildWorkedSheet } from './sheet'
+import type { PlacedSpeaker, SpeakerRole } from './speakers'
+
+const models = example.speakers as SpeakerModel[]
+const speakerAt = (label: string, role: SpeakerRole, x: number, y: number): PlacedSpeaker => ({
+  id: label,
+  label,
+  role,
+  modelId: 'example-12-two-way', // 97 dB sensitivity
+  powerW: 100,
+  x,
+  y,
+})
+const listener: Listener = { id: 'l', label: 'L1', x: 10, y: 20 }
+
+function expected(id: string, key: string): number {
+  const c = data.cases.find((k) => k.id === id)
+  const v = (c?.expected as Record<string, unknown> | undefined)?.[key]
+  if (typeof v !== 'number') throw new Error(`No number for ${id}.${key}`)
+  return v
+}
+
+describe('buildWorkedSheet', () => {
+  it('writes out exercise 1 with the working and the hand-calculated answer', () => {
+    const sheet = buildWorkedSheet({
+      speakers: [speakerAt('S1', 'main', 10, 12)], // 8 m from the listener
+      listeners: [listener],
+      models,
+      temperatureC: 20,
+      offsetMs: 15,
+    })
+    const level = sheet.listeners[0].levels[0]
+    expect(level.steps.join('\n')).toContain('97 + 10 × log10(100) − 20 × log10(8.00)')
+    expect(level.steps.join('\n')).toContain('97 + 20.00 − 18.06')
+    expect(level.answer).toBe(`${expected('exercise-1', 'splDb').toFixed(1)} dB`)
+  })
+
+  it('shows the speed of sound working, matching the hand calculation at 20 °C', () => {
+    const sheet = buildWorkedSheet({ speakers: [], listeners: [], models, temperatureC: 20, offsetMs: 15 })
+    expect(sheet.speed.steps[0]).toBe('c = 331.3 + 0.606 × 20 = 343.42 m/s')
+    expect(sheet.speed.answer).toBe(`${expected('speed-of-sound-20c', 'metresPerSecond').toFixed(1)} m/s`)
+  })
+
+  it('writes out exercise 4 with the working and the hand-calculated answer', () => {
+    const sheet = buildWorkedSheet({
+      speakers: [speakerAt('Main', 'main', 10, 0), speakerAt('D1', 'delay', 10, 15)],
+      listeners: [listener],
+      models,
+      temperatureC: 20,
+      offsetMs: 15,
+    })
+    const delay = sheet.listeners[0].delays[0]
+    expect(delay.steps.join('\n')).toContain('(20.00 − 5.00) ÷ 343.42 × 1000 + 15')
+    expect(delay.answer).toBe(`${expected('exercise-4', 'delayMs').toFixed(1)} ms`)
+  })
+
+  it('combines every speaker for the total', () => {
+    const sheet = buildWorkedSheet({
+      speakers: [speakerAt('S1', 'main', 10, 12), speakerAt('S2', 'main', 10, 28)],
+      listeners: [listener],
+      models,
+      temperatureC: 20,
+      offsetMs: 15,
+    })
+    const total = sheet.listeners[0].total
+    expect(total?.steps[0]).toContain('10^(98.94/10) + 10^(98.94/10)')
+    expect(total?.answer).toBe('101.9 dB')
+  })
+
+  it('explains, rather than crashes, when a listener stands on a speaker', () => {
+    const sheet = buildWorkedSheet({
+      speakers: [speakerAt('S1', 'main', 10, 20)],
+      listeners: [listener],
+      models,
+      temperatureC: 20,
+      offsetMs: 15,
+    })
+    expect(sheet.listeners[0].levels[0].warning).toContain('0 m')
+    expect(sheet.listeners[0].total).toBeNull()
+    expect(sheet.listeners[0].notes.join(' ')).toContain('S1')
+  })
+
+  it('warns when a delay speaker is further away than the main', () => {
+    const sheet = buildWorkedSheet({
+      speakers: [speakerAt('Main', 'main', 10, 15), speakerAt('D1', 'delay', 10, 0)],
+      listeners: [listener],
+      models,
+      temperatureC: 20,
+      offsetMs: 15,
+    })
+    const delay = sheet.listeners[0].delays[0]
+    expect(delay.answer).toBe('0.0 ms')
+    expect(delay.warning).toContain('further')
+  })
+})

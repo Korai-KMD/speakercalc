@@ -1,4 +1,4 @@
-import { Plus, Ruler, Speaker, UserPlus } from 'lucide-react'
+import { Plus, Printer, Ruler, Speaker, UserPlus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import exampleLibrary from '../data/speakers.example.json'
 import { DEFAULT_OFFSET_MS } from './acoustics/acoustics'
@@ -10,6 +10,7 @@ import { NumberField } from './components/NumberField'
 import { ResultsPanel } from './components/ResultsPanel'
 import { RoomView, type ItemKind, type Selection } from './components/RoomView'
 import { SpeakerPanel } from './components/SpeakerPanel'
+import { WorkedSheet } from './components/WorkedSheet'
 import { delaysAtListener } from './model/delays'
 import { mergeLibrary, parseLibrary, parseLibraryText, type SpeakerModel } from './model/library'
 import { createListener, levelsAtListener, type Listener } from './model/listeners'
@@ -155,146 +156,159 @@ function App() {
   }, [selection])
 
   return (
-    <div className="app">
-      <header className="toolbar">
-        <h1>
-          <Speaker size={24} aria-hidden="true" /> Speaker Planner
-        </h1>
-        <div className="toolbar-actions">
-          <button type="button" className="button primary" onClick={() => addSpeaker('main')}>
-            <Plus size={16} aria-hidden="true" /> Add main speaker
-          </button>
-          <button type="button" className="button" onClick={() => addSpeaker('delay')}>
-            <Plus size={16} aria-hidden="true" /> Add delay speaker
-          </button>
-          <button type="button" className="button" onClick={addListener}>
-            <UserPlus size={16} aria-hidden="true" /> Add listener
-          </button>
-        </div>
-      </header>
-
-      <div className="layout">
-        <aside className="sidebar">
-          <LibraryPanel
-            models={models}
-            chosenId={chosenModelId}
-            onChoose={setChosenModelId}
-            onImportFile={importFile}
-            importMessage={importMessage}
-            onDismissMessage={() => setImportMessage(null)}
-          />
-          {selectedListener ? (
-            <ListenerPanel
-              listener={selectedListener}
-              room={room}
-              onChange={(changes) => updateListener(selectedListener.id, changes)}
-              onDelete={() => deleteItem({ kind: 'listener', id: selectedListener.id })}
-            />
-          ) : (
-            <SpeakerPanel
-              speaker={selectedSpeaker}
-              models={models}
-              room={room}
-              onChange={(changes) => selectedSpeaker && updateSpeaker(selectedSpeaker.id, changes)}
-              onChangeModel={(modelId) =>
-                selectedSpeaker && setSpeakerModel(selectedSpeaker.id, modelId)
-              }
-              onDelete={() =>
-                selectedSpeaker && deleteItem({ kind: 'speaker', id: selectedSpeaker.id })
-              }
-            />
-          )}
-        </aside>
-
-        <section className="panel room-panel">
-          <div className="room-header">
-            <h2>
-              <Ruler size={18} aria-hidden="true" /> Room
-            </h2>
-            <div className="field-row">
-              <NumberField
-                label="Width (m)"
-                value={room.widthM}
-                min={MIN_ROOM_M}
-                max={MAX_ROOM_M}
-                commitOnBlur
-                onChange={(widthM) => resizeRoom({ widthM })}
-              />
-              <NumberField
-                label="Length (m)"
-                value={room.lengthM}
-                min={MIN_ROOM_M}
-                max={MAX_ROOM_M}
-                commitOnBlur
-                onChange={(lengthM) => resizeRoom({ lengthM })}
-              />
-              <NumberField
-                label="Air temp (°C)"
-                value={temperatureC}
-                min={MIN_TEMPERATURE_C}
-                max={MAX_TEMPERATURE_C}
-                decimals={1}
-                onChange={setTemperatureC}
-              />
-            </div>
+    <>
+      <div className="app screen-only">
+        <header className="toolbar">
+          <h1>
+            <Speaker size={24} aria-hidden="true" /> Speaker Planner
+          </h1>
+          <div className="toolbar-actions">
+            <button type="button" className="button primary" onClick={() => addSpeaker('main')}>
+              <Plus size={16} aria-hidden="true" /> Add main speaker
+            </button>
+            <button type="button" className="button" onClick={() => addSpeaker('delay')}>
+              <Plus size={16} aria-hidden="true" /> Add delay speaker
+            </button>
+            <button type="button" className="button" onClick={addListener}>
+              <UserPlus size={16} aria-hidden="true" /> Add listener
+            </button>
+            <button type="button" className="button" onClick={() => window.print()}>
+              <Printer size={16} aria-hidden="true" /> Print worked sheet
+            </button>
           </div>
+        </header>
 
-          <RoomView
-            room={room}
-            speakers={speakers}
-            listeners={listeners}
-            models={models}
-            selection={selection}
-            activeListenerId={activeListenerId}
-            onSelect={select}
-            onMove={move}
-          />
+        <div className="layout">
+          <aside className="sidebar">
+            <LibraryPanel
+              models={models}
+              chosenId={chosenModelId}
+              onChoose={setChosenModelId}
+              onImportFile={importFile}
+              importMessage={importMessage}
+              onDismissMessage={() => setImportMessage(null)}
+            />
+            {selectedListener ? (
+              <ListenerPanel
+                listener={selectedListener}
+                room={room}
+                onChange={(changes) => updateListener(selectedListener.id, changes)}
+                onDelete={() => deleteItem({ kind: 'listener', id: selectedListener.id })}
+              />
+            ) : (
+              <SpeakerPanel
+                speaker={selectedSpeaker}
+                models={models}
+                room={room}
+                onChange={(changes) => selectedSpeaker && updateSpeaker(selectedSpeaker.id, changes)}
+                onChangeModel={(modelId) =>
+                  selectedSpeaker && setSpeakerModel(selectedSpeaker.id, modelId)
+                }
+                onDelete={() =>
+                  selectedSpeaker && deleteItem({ kind: 'speaker', id: selectedSpeaker.id })
+                }
+              />
+            )}
+          </aside>
 
-          {speakers.length === 0 && (
-            <p className="hint">The room is empty. Use “Add main speaker” to place your first one.</p>
-          )}
-
-          <ul className="legend">
-            <li>
-              <svg viewBox="-1 -1 2 2" aria-hidden="true">
-                <rect className="legend-main" x={-0.7} y={-0.7} width={1.4} height={1.4} />
-              </svg>
-              Main speaker (red square)
-            </li>
-            <li>
-              <svg viewBox="-1 -1 2 2" aria-hidden="true">
-                <rect
-                  className="legend-delay"
-                  x={-0.6}
-                  y={-0.6}
-                  width={1.2}
-                  height={1.2}
-                  transform="rotate(45)"
+          <section className="panel room-panel">
+            <div className="room-header">
+              <h2>
+                <Ruler size={18} aria-hidden="true" /> Room
+              </h2>
+              <div className="field-row">
+                <NumberField
+                  label="Width (m)"
+                  value={room.widthM}
+                  min={MIN_ROOM_M}
+                  max={MAX_ROOM_M}
+                  commitOnBlur
+                  onChange={(widthM) => resizeRoom({ widthM })}
                 />
-              </svg>
-              Delay speaker (dark diamond)
-            </li>
-            <li>
-              <svg viewBox="-1 -1 2 2" aria-hidden="true">
-                <circle className="legend-listener" r={0.6} strokeWidth={0.25} />
-              </svg>
-              Listener (blue circle)
-            </li>
-          </ul>
-        </section>
+                <NumberField
+                  label="Length (m)"
+                  value={room.lengthM}
+                  min={MIN_ROOM_M}
+                  max={MAX_ROOM_M}
+                  commitOnBlur
+                  onChange={(lengthM) => resizeRoom({ lengthM })}
+                />
+                <NumberField
+                  label="Air temp (°C)"
+                  value={temperatureC}
+                  min={MIN_TEMPERATURE_C}
+                  max={MAX_TEMPERATURE_C}
+                  decimals={1}
+                  onChange={setTemperatureC}
+                />
+              </div>
+            </div>
 
-        <aside className="results sidebar">
-          <ResultsPanel listener={activeListener} levels={levels} />
-          <DelayPanel
-            listener={activeListener}
-            delays={delays}
-            temperatureC={temperatureC}
-            offsetMs={offsetMs}
-            onOffsetChange={setOffsetMs}
-          />
-        </aside>
+            <RoomView
+              room={room}
+              speakers={speakers}
+              listeners={listeners}
+              models={models}
+              selection={selection}
+              activeListenerId={activeListenerId}
+              onSelect={select}
+              onMove={move}
+            />
+
+            {speakers.length === 0 && (
+              <p className="hint">The room is empty. Use “Add main speaker” to place your first one.</p>
+            )}
+
+            <ul className="legend">
+              <li>
+                <svg viewBox="-1 -1 2 2" aria-hidden="true">
+                  <rect className="legend-main" x={-0.7} y={-0.7} width={1.4} height={1.4} />
+                </svg>
+                Main speaker (red square)
+              </li>
+              <li>
+                <svg viewBox="-1 -1 2 2" aria-hidden="true">
+                  <rect
+                    className="legend-delay"
+                    x={-0.6}
+                    y={-0.6}
+                    width={1.2}
+                    height={1.2}
+                    transform="rotate(45)"
+                  />
+                </svg>
+                Delay speaker (dark diamond)
+              </li>
+              <li>
+                <svg viewBox="-1 -1 2 2" aria-hidden="true">
+                  <circle className="legend-listener" r={0.6} strokeWidth={0.25} />
+                </svg>
+                Listener (blue circle)
+              </li>
+            </ul>
+          </section>
+
+          <aside className="results sidebar">
+            <ResultsPanel listener={activeListener} levels={levels} />
+            <DelayPanel
+              listener={activeListener}
+              delays={delays}
+              temperatureC={temperatureC}
+              offsetMs={offsetMs}
+              onOffsetChange={setOffsetMs}
+            />
+          </aside>
+        </div>
       </div>
-    </div>
+      <WorkedSheet
+        room={room}
+        speakers={speakers}
+        listeners={listeners}
+        models={models}
+        temperatureC={temperatureC}
+        offsetMs={offsetMs}
+      />
+    </>
   )
 }
 

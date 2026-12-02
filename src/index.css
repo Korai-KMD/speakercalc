@@ -522,3 +522,119 @@ select:focus-visible {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
+
+/* Worked sheet: hidden on screen, the only thing printed. */
+.print-only {
+  display: none;
+}
+
+@page {
+  size: A4;
+  margin: 15mm;
+}
+
+@media print {
+  :root {
+    color-scheme: light;
+    --bg: #ffffff;
+    --panel: #ffffff;
+    --text: #000000;
+    --muted: #444444;
+    --border: #999999;
+    --main: #c62828;
+    --delay: #000000;
+    --listener: #0f6c9c;
+    --floor: #ffffff;
+    --grid: #dddddd;
+    --wall: #000000;
+    --accent: #000000;
+  }
+
+  body {
+    background: #fff;
+    color: #000;
+    font-size: 10pt;
+  }
+
+  .screen-only {
+    display: none;
+  }
+
+  .print-only {
+    display: block;
+  }
+
+  .worked-sheet h1 {
+    font-size: 16pt;
+  }
+
+  .worked-sheet h2 {
+    font-size: 13pt;
+    margin: 1.2em 0 0.4em;
+    border-bottom: 1px solid #000;
+  }
+
+  .worked-sheet h3 {
+    font-size: 12pt;
+    margin: 1em 0 0.3em;
+  }
+
+  .worked-sheet h4 {
+    margin: 0 0 0.2em;
+    font-size: 10.5pt;
+  }
+
+  .worked-sheet .room-svg {
+    max-height: 120mm;
+  }
+
+  .worked-sheet .room-figure {
+    break-inside: avoid;
+  }
+
+  .sheet-small {
+    font-size: 9pt;
+    color: #444;
+  }
+
+  .sheet-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .sheet-table th,
+  .sheet-table td {
+    border: 1px solid #999;
+    padding: 2pt 4pt;
+    text-align: left;
+  }
+
+  .sheet-working {
+    break-inside: avoid;
+    border-left: 2pt solid #999;
+    padding: 2pt 0 2pt 8pt;
+    margin: 0 0 8pt;
+  }
+
+  .sheet-working p {
+    margin: 0;
+  }
+
+  .sheet-formula {
+    font-style: italic;
+  }
+
+  .sheet-step {
+    font-family: ui-monospace, monospace;
+    white-space: pre-wrap;
+  }
+
+  .sheet-answer {
+    font-weight: 700;
+  }
+
+  .sheet-warning {
+    font-weight: 600;
+  }
+}

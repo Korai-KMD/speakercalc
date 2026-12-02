@@ -1,0 +1,190 @@
+import type { Room } from '../acoustics/geometry'
+import type { SpeakerModel } from '../model/library'
+import type { Listener } from '../model/listeners'
+import { buildWorkedSheet, type Working } from '../model/sheet'
+import type { PlacedSpeaker } from '../model/speakers'
+import { RoomView } from './RoomView'
+
+interface Props {
+  room: Room
+  speakers: readonly PlacedSpeaker[]
+  listeners: readonly Listener[]
+  models: readonly SpeakerModel[]
+  temperatureC: number
+  offsetMs: number
+}
+
+const noop = () => {}
+
+function WorkingBlock({ w }: { w: Working }) {
+  return (
+    <div className="sheet-working">
+      <h4>{w.title}</h4>
+      <p className="sheet-formula">{w.formula}</p>
+      {w.steps.map((step) => (
+        <p key={step} className="sheet-step">
+          {step}
+        </p>
+      ))}
+      {w.warning && <p className="sheet-warning">Note: {w.warning}</p>}
+      <p className="sheet-answer">Answer: {w.answer}</p>
+    </div>
+  )
+}
+
+/**
+ * The printable worked sheet. Hidden on screen; the print stylesheet shows
+ * only this when you print (and you can save it as a PDF from there).
+ */
+export function WorkedSheet({ room, speakers, listeners, models, temperatureC, offsetMs }: Props) {
+  const sheet = buildWorkedSheet({ speakers, listeners, models, temperatureC, offsetMs })
+  const today = new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' })
+
+  return (
+    <article className="worked-sheet print-only">
+      <header>
+        <h1>Speaker Planner: worked sheet</h1>
+        <p>
+          Printed {today}. Room {room.widthM} m wide × {room.lengthM} m long. Air temperature{' '}
+          {temperatureC} °C. Precedence offset {offsetMs} ms.
+        </p>
+      </header>
+
+      <section>
+        <h2>Room</h2>
+        <p className="sheet-small">
+          Seen from above. (0, 0) is the bottom-left corner; x runs across, y runs along. Main
+          speakers are squares, delay speakers diamonds, listeners circles.
+        </p>
+        <RoomView
+          room={room}
+          speakers={speakers}
+          listeners={listeners}
+          models={models}
+          selection={null}
+          activeListenerId={null}
+          onSelect={noop}
+          onMove={noop}
+        />
+      </section>
+
+      <section>
+        <h2>Speakers</h2>
+        {speakers.length === 0 ? (
+          <p>No speakers placed.</p>
+        ) : (
+          <table className="sheet-table">
+            <thead>
+              <tr>
+                <th>Speaker</th>
+                <th>Role</th>
+                <th>Model</th>
+                <th>Sensitivity (1 W / 1 m)</th>
+                <th>Power</th>
+                <th>Rated power</th>
+                <th>x</th>
+                <th>y</th>
+              </tr>
+            </thead>
+            <tbody>
+              {speakers.map((s) => {
+                const model = models.find((md) => md.id === s.modelId)
+                return (
+                  <tr key={s.id}>
+                    <td>{s.label}</td>
+                    <td>{s.role === 'main' ? 'Main' : 'Delay'}</td>
+                    <td>{model ? `${model.manufacturer} ${model.model}` : 'Unknown'}</td>
+                    <td>{model ? `${model.sensitivityDb} dB` : '—'}</td>
+                    <td>{Math.round(s.powerW)} W</td>
+                    <td>{model ? `${model.powerContinuousW} W` : '—'}</td>
+                    <td>{s.x.toFixed(2)} m</td>
+                    <td>{s.y.toFixed(2)} m</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        )}
+      </section>
+
+      <section>
+        <h2>Listeners</h2>
+        {listeners.length === 0 ? (
+          <p>No listener positions placed, so there are no levels or delay times to show.</p>
+        ) : (
+          <table className="sheet-table">
+            <thead>
+              <tr>
+                <th>Listener</th>
+                <th>x</th>
+                <th>y</th>
+              </tr>
+            </thead>
+            <tbody>
+              {listeners.map((l) => (
+                <tr key={l.id}>
+                  <td>{l.label}</td>
+                  <td>{l.x.toFixed(2)} m</td>
+                  <td>{l.y.toFixed(2)} m</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+
+      <section>
+        <h2>Working</h2>
+        <p className="sheet-small">
+          Each answer shows the formula, then the numbers, then the result. Working is shown to 2
+          decimal places; answers are rounded to 1 decimal place for dB and ms.
+        </p>
+        <WorkingBlock w={sheet.speed} />
+      </section>
+
+      {sheet.listeners.map((ls) => (
+        <section key={ls.listener.id} className="sheet-listener">
+          <h3>
+            Listener {ls.listener.label} at ({ls.listener.x.toFixed(2)} m, {ls.listener.y.toFixed(2)}{' '}
+            m)
+          </h3>
+          {ls.levels.map((w) => (
+            <WorkingBlock key={w.title} w={w} />
+          ))}
+          {ls.total && <WorkingBlock w={ls.total} />}
+          {ls.delays.map((w) => (
+            <WorkingBlock key={w.title} w={w} />
+          ))}
+          {ls.notes.map((n) => (
+            <p key={n} className="sheet-warning">
+              Note: {n}
+            </p>
+          ))}
+        </section>
+      ))}
+
+      <section>
+        <h2>Assumptions</h2>
+        <ul>
+          <li>
+            No walls, reflections or reverb (free field). Real levels at the back of a room will be
+            a little higher than these.
+          </li>
+          <li>
+            Speakers radiate equally in all directions. Coverage angles are not used.
+          </li>
+          <li>The room is a flat, top-down rectangle. Height is ignored; distances are horizontal.</li>
+          <li>
+            Levels from several speakers are added as power (incoherent sum), so two equal levels
+            give +3 dB.
+          </li>
+          <li>
+            Delay is measured from the nearest main speaker, plus the precedence offset. A delay is
+            never negative.
+          </li>
+          <li>Speed of sound depends on air temperature: c = 331.3 + 0.606 × T.</li>
+        </ul>
+      </section>
+    </article>
+  )
+}
