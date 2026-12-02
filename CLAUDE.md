@@ -64,7 +64,9 @@ Use only these formulas. Do not substitute others.
   two equal levels give +3 dB. Never add decibels directly.
 - **Delay time:** `delayMs = (dMain − dDelay) / c × 1000 + offsetMs`, with
   both distances to the same listener. Default precedence (Haas) offset is
-  **15 ms**, adjustable by the user.
+  **15 ms**, adjustable by the user. The delay is never negative: if the
+  result is below 0 ms, use 0 ms, and the UI warns that the delay speaker is
+  further from the listener than the main speakers.
 - **Amplifier power:** `powerW = 10^((targetSpl + headroom − sensitivity + 20·log10(distanceM)) / 10)`.
   Default headroom is **6 dB** (4× the power), shown separately on the sheet.
 - **"Twice as loud"** means **+10 dB** (10× the power).
