@@ -1,0 +1,98 @@
+import { describe, expect, it } from 'vitest'
+import data from '../acoustics/hand-calculations.json'
+import { delaysAtListener } from './delays'
+import type { Listener } from './listeners'
+import type { PlacedSpeaker, SpeakerRole } from './speakers'
+
+const speakerAt = (label: string, role: SpeakerRole, x: number, y: number): PlacedSpeaker => ({
+  id: label,
+  label,
+  role,
+  modelId: 'example-12-two-way',
+  powerW: 100,
+  x,
+  y,
+})
+const listener: Listener = { id: 'l', label: 'L1', x: 10, y: 20 }
+
+/** Read a case's inputs and expected delay from hand-calculations.json. */
+function delayCase(id: string) {
+  const c = data.cases.find((k) => k.id === id)
+  const inputs = c?.inputs as Record<string, number> | undefined
+  const expected = (c?.expected as Record<string, unknown> | undefined)?.delayMs
+  if (!inputs || typeof expected !== 'number') throw new Error(`Case ${id} is incomplete`)
+  return { inputs, expected }
+}
+
+/**
+ * Exercises 4 and 5 laid out in a room: the listener at (10, 20), a main
+ * speaker straight in front of them at mainDistanceM, and a delay speaker at
+ * delayDistanceM.
+ */
+function exerciseRoom(inputs: Record<string, number>) {
+  return [
+    speakerAt('Main', 'main', 10, listener.y - inputs.mainDistanceM),
+    speakerAt('Delay', 'delay', 10, listener.y - inputs.delayDistanceM),
+  ]
+}
+
+describe('delaysAtListener', () => {
+  for (const id of ['exercise-4', 'exercise-5']) {
+    it(`matches ${id} when set up in a room`, () => {
+      const { inputs, expected } = delayCase(id)
+      const result = delaysAtListener(
+        listener,
+        exerciseRoom(inputs),
+        inputs.temperatureC,
+        inputs.offsetMs,
+      )
+      expect(result.mainDistanceM).toBeCloseTo(inputs.mainDistanceM, 6)
+      expect(result.rows[0].delayDistanceM).toBeCloseTo(inputs.delayDistanceM, 6)
+      expect(Math.abs(result.rows[0].delayMs - expected)).toBeLessThanOrEqual(data.tolerance.ms)
+    })
+  }
+
+  it('measures from the nearest main speaker', () => {
+    const result = delaysAtListener(
+      listener,
+      [
+        speakerAt('Far main', 'main', 10, 0),
+        speakerAt('Near main', 'main', 10, 8),
+        speakerAt('Delay', 'delay', 10, 15),
+      ],
+      20,
+      15,
+    )
+    expect(result.main?.label).toBe('Near main')
+    expect(result.mainDistanceM).toBeCloseTo(12, 6)
+  })
+
+  it('splits the delay into travel time plus the offset', () => {
+    const result = delaysAtListener(listener, exerciseRoom({ mainDistanceM: 20, delayDistanceM: 5 }), 20, 15)
+    const row = result.rows[0]
+    expect(row.delayMs - row.travelMs).toBeCloseTo(15, 6)
+  })
+
+  it('flags a delay speaker further away than the main, and sets 0 ms', () => {
+    const result = delaysAtListener(
+      listener,
+      [speakerAt('Main', 'main', 10, 15), speakerAt('Delay', 'delay', 10, 0)],
+      20,
+      15,
+    )
+    expect(result.rows[0].behindMain).toBe(true)
+    expect(result.rows[0].delayMs).toBe(0)
+  })
+
+  it('says so when there is no main speaker', () => {
+    const result = delaysAtListener(listener, [speakerAt('Delay', 'delay', 10, 15)], 20, 15)
+    expect(result.main).toBeNull()
+    expect(result.problem).toContain('main speaker')
+  })
+
+  it('says so when there are no delay speakers', () => {
+    const result = delaysAtListener(listener, [speakerAt('Main', 'main', 10, 0)], 20, 15)
+    expect(result.rows).toHaveLength(0)
+    expect(result.problem).toContain('no delay speakers')
+  })
+})

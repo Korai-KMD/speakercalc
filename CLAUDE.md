@@ -64,7 +64,10 @@ Use only these formulas. Do not substitute others.
 - **Combining speakers:** `total = 10·log10(Σ 10^(Li/10))`. Incoherent sum:
   two equal levels give +3 dB. Never add decibels directly.
 - **Delay time:** `delayMs = (dMain − dDelay) / c × 1000 + offsetMs`, with
-  both distances to the same listener. Default precedence (Haas) offset is
+  both distances to the same listener. `dMain` is the distance to the
+  *nearest* main speaker, because its sound arrives first. Air temperature
+  (default 20 °C) and the offset are set once for the whole room. Default
+  precedence (Haas) offset is
   **15 ms**, adjustable by the user. The delay is never negative: if the
   result is below 0 ms, use 0 ms, and the UI warns that the delay speaker is
   further from the listener than the main speakers.

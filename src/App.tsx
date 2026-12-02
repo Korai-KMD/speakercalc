@@ -1,13 +1,16 @@
 import { Plus, Ruler, Speaker, UserPlus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import exampleLibrary from '../data/speakers.example.json'
+import { DEFAULT_OFFSET_MS } from './acoustics/acoustics'
 import type { Point, Room } from './acoustics/geometry'
+import { DelayPanel } from './components/DelayPanel'
 import { LibraryPanel } from './components/LibraryPanel'
 import { ListenerPanel } from './components/ListenerPanel'
 import { NumberField } from './components/NumberField'
 import { ResultsPanel } from './components/ResultsPanel'
 import { RoomView, type ItemKind, type Selection } from './components/RoomView'
 import { SpeakerPanel } from './components/SpeakerPanel'
+import { delaysAtListener } from './model/delays'
 import { mergeLibrary, parseLibrary, parseLibraryText, type SpeakerModel } from './model/library'
 import { createListener, levelsAtListener, type Listener } from './model/listeners'
 import {
@@ -20,6 +23,8 @@ import {
 
 const MIN_ROOM_M = 1
 const MAX_ROOM_M = 200
+const MIN_TEMPERATURE_C = -20
+const MAX_TEMPERATURE_C = 50
 
 /** The made-up example models, so the app works before anything is imported. */
 function startingLibrary(): SpeakerModel[] {
@@ -32,6 +37,8 @@ type ImportMessage = { kind: 'ok'; text: string } | { kind: 'error'; errors: str
 
 function App() {
   const [room, setRoom] = useState<Room>({ widthM: 20, lengthM: 30 })
+  const [temperatureC, setTemperatureC] = useState(20)
+  const [offsetMs, setOffsetMs] = useState(DEFAULT_OFFSET_MS)
   const [models, setModels] = useState<SpeakerModel[]>(startingLibrary)
   const [chosenModelId, setChosenModelId] = useState(() => models[0].id)
   const [importMessage, setImportMessage] = useState<ImportMessage>(null)
@@ -47,6 +54,9 @@ function App() {
     selection?.kind === 'listener' ? (listeners.find((l) => l.id === selection.id) ?? null) : null
   const activeListener = listeners.find((l) => l.id === activeListenerId) ?? null
   const levels = activeListener ? levelsAtListener(activeListener, speakers, models) : null
+  const delays = activeListener
+    ? delaysAtListener(activeListener, speakers, temperatureC, offsetMs)
+    : null
 
   function select(next: Selection | null) {
     setSelection(next)
@@ -218,6 +228,14 @@ function App() {
                 commitOnBlur
                 onChange={(lengthM) => resizeRoom({ lengthM })}
               />
+              <NumberField
+                label="Air temp (°C)"
+                value={temperatureC}
+                min={MIN_TEMPERATURE_C}
+                max={MAX_TEMPERATURE_C}
+                decimals={1}
+                onChange={setTemperatureC}
+              />
             </div>
           </div>
 
@@ -265,8 +283,15 @@ function App() {
           </ul>
         </section>
 
-        <aside className="results">
+        <aside className="results sidebar">
           <ResultsPanel listener={activeListener} levels={levels} />
+          <DelayPanel
+            listener={activeListener}
+            delays={delays}
+            temperatureC={temperatureC}
+            offsetMs={offsetMs}
+            onOffsetChange={setOffsetMs}
+          />
         </aside>
       </div>
     </div>

@@ -227,7 +227,7 @@ select:focus-visible {
 }
 
 .room-header .field-row {
-  max-width: 16rem;
+  max-width: 24rem;
 }
 
 .room-figure {
@@ -495,4 +495,30 @@ select:focus-visible {
 .results-table thead th {
   color: var(--muted);
   font-weight: 600;
+}
+
+/* Delay times */
+.delay-row {
+  border-top: 1px solid var(--border);
+  padding: 0.6rem 0;
+}
+
+.delay-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.result-medium {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.working {
+  margin: 0.25rem 0 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
