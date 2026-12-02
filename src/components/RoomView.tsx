@@ -9,7 +9,7 @@ import type { RoomObject } from '../model/objects'
 import { blockSize, type SeatBlock, type SeatLevel } from '../model/seats'
 import type { PlacedSpeaker } from '../model/speakers'
 import { labelsThatFit, type LabelBox } from '../model/labels'
-import { fitView, panBy, viewBox, zoomAt, type Box, type View } from '../model/zoom'
+import { fitView, onlyRoomVisible, panBy, viewBox, zoomAt, type Box, type View } from '../model/zoom'
 import { RoomScaleContext } from './roomScale'
 
 export type ItemKind = 'speaker' | 'listener' | 'object' | 'seats'
@@ -186,11 +186,15 @@ export function RoomView({
 
   const activeListener = listeners.find((l) => l.id === activeListenerId)
 
-  // Level labels above people: only those with space to spare are drawn, so they never pile
-  // up. The selected person goes first (always shown), then the active one, then everyone else.
+  // Level numbers above people show only once you've zoomed in so the screen is all room
+  // (on the printed sheet they always show). The selected person's label always shows.
+  const numbersOn = !zoomable || onlyRoomVisible(shown, room)
+  // Even then, only labels with space to spare are drawn, so they never pile up. The
+  // selected person goes first, then the active one, then everyone else.
   const labelFont = unit * 0.75
   const rank = (l: Listener) => (isSelected('listener', l.id) ? 0 : l.id === activeListenerId ? 1 : 2)
   const labelBoxes: LabelBox[] = [...listeners]
+    .filter((l) => numbersOn || isSelected('listener', l.id))
     .sort((a, b) => rank(a) - rank(b))
     .map((l) => {
       const full = isSelected('listener', l.id)
@@ -580,7 +584,11 @@ export function RoomView({
       {zoomable && (
         <p className="hint screen-only zoom-hint">
           Scroll to zoom, drag the floor to move around.
-          {hiddenLabels > 0 &&
+          {listeners.length > 0 &&
+            !numbersOn &&
+            ' Zoom in until the walls are off the screen to see the dB numbers above people (or point at a person).'}
+          {numbersOn &&
+            hiddenLabels > 0 &&
             ` ${hiddenLabels} ${hiddenLabels === 1 ? 'level label is' : 'level labels are'} hidden to avoid overlapping: zoom in to see more, or point at a person.`}
         </p>
       )}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clampView, fitView, MAX_ZOOM, panBy, viewBox, zoomAt } from './zoom'
+import { clampView, fitView, MAX_ZOOM, onlyRoomVisible, panBy, viewBox, zoomAt } from './zoom'
 
 const full = { x: -2, y: -2, width: 24, height: 34 }
 
@@ -46,5 +46,24 @@ describe('panBy and clampView', () => {
 
   it('cannot pan at all when showing the whole drawing', () => {
     expect(clampView(full, { ...fitView(full), cx: 100 })).toEqual(fitView(full))
+  })
+})
+
+describe('onlyRoomVisible', () => {
+  // The drawing is the 20 × 30 m room plus a 2 m margin all round.
+  const room = { widthM: 20, lengthM: 30 }
+
+  it('is false for the whole drawing, where the space outside the walls shows', () => {
+    expect(onlyRoomVisible(viewBox(full, fitView(full)), room)).toBe(false)
+  })
+
+  it('is true once zoomed in so the screen shows only the room', () => {
+    const zoomed = zoomAt(full, fitView(full), 3, { x: 10, y: 15 })
+    expect(onlyRoomVisible(viewBox(full, zoomed), room)).toBe(true)
+  })
+
+  it('is false again when panned so a wall and the outside come into view', () => {
+    const zoomed = zoomAt(full, fitView(full), 3, { x: 10, y: 15 })
+    expect(onlyRoomVisible(viewBox(full, panBy(full, zoomed, 100, 0)), room)).toBe(false)
   })
 })
