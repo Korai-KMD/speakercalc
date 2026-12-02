@@ -1,4 +1,5 @@
-import { useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { Maximize, ZoomIn, ZoomOut } from 'lucide-react'
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { clampToRoom, distance3d, type Point, type Room } from '../acoustics/geometry'
 import { bandIndex, levelAt, type LevelMap } from '../model/levelMap'
 import type { SpeakerModel } from '../model/library'
@@ -7,6 +8,9 @@ import type { Listener } from '../model/listeners'
 import type { RoomObject } from '../model/objects'
 import { blockSize, type SeatBlock, type SeatLevel } from '../model/seats'
 import type { PlacedSpeaker } from '../model/speakers'
+import { labelsThatFit, type LabelBox } from '../model/labels'
+import { fitView, panBy, viewBox, zoomAt, type Box, type View } from '../model/zoom'
+import { RoomScaleContext } from './roomScale'
 
 export type ItemKind = 'speaker' | 'listener' | 'object' | 'seats'
 export interface Selection {
@@ -36,7 +40,14 @@ interface Props {
   onAutoAlign?: (speakerId: string) => void
   onSelect: (selection: Selection | null) => void
   onMove: (kind: ItemKind, id: string, position: Point) => void
+  /** Scroll to zoom and drag the floor to pan. Off for the printed sheet. */
+  zoomable?: boolean
 }
+
+/** One click of the zoom buttons. */
+const ZOOM_STEP = 1.5
+/** A press that moves less than this (pixels) is a click on the floor, not a pan. */
+const PAN_SLOP_PX = 4
 
 /** "94.3 dB", or a dash when the level can't be worked out. */
 export function levelText(levelDb: number | null | undefined): string {
@@ -73,6 +84,7 @@ export function RoomView({
   onAutoAlign,
   onSelect,
   onMove,
+  zoomable = true,
 }: Props) {
   const svgRef = useRef<SVGSVGElement>(null)
   // What is being dragged, and where it was grabbed relative to its centre.
@@ -80,12 +92,53 @@ export function RoomView({
   const [pointer, setPointer] = useState<Point | null>(null)
 
   const { widthM, lengthM } = room
-  // Everything drawn on top (labels, symbols) scales with the room.
-  const unit = Math.max(widthM, lengthM) / 40
-  const margin = unit * 4
+  // Everything drawn on top (labels, symbols) scales with the room …
+  const baseUnit = Math.max(widthM, lengthM) / 40
+  const margin = baseUnit * 4
+  const full: Box = { x: -margin, y: -margin, width: widthM + margin * 2, height: lengthM + margin * 2 }
+  const [view, setView] = useState<View>(() => fitView(full))
+  const shown = zoomable ? viewBox(full, view) : full
+  const zoom = full.width / shown.width
+  // … and shrinks as you zoom in, so symbols and text stay the same size on screen
+  // while the room spreads out (which leaves room for more labels).
+  const unit = baseUnit / zoom
+  const panning = useRef<{ clientX: number; clientY: number; from: View; moved: boolean } | null>(null)
   const gridStepM = Math.max(widthM, lengthM) > 60 ? 5 : Math.max(widthM, lengthM) > 30 ? 2 : 1
   const toSvgY = (y: number) => lengthM - y
   const size = unit * 1.2
+
+  /** Pointer position in drawing (SVG) units, before the y flip. */
+  function pointerToSvg(e: { clientX: number; clientY: number }): Point | null {
+    const ctm = svgRef.current?.getScreenCTM()
+    if (!ctm) return null
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse())
+    return { x: p.x, y: p.y }
+  }
+
+  // Scroll to zoom around the pointer. Added by hand so the page doesn't scroll as well.
+  const latest = useRef({ full, view, zoomable })
+  useEffect(() => {
+    latest.current = { full, view, zoomable }
+  })
+  useEffect(() => {
+    const svg = svgRef.current
+    if (!svg) return
+    const onWheel = (e: WheelEvent) => {
+      if (!latest.current.zoomable) return
+      e.preventDefault()
+      const p = pointerToSvg(e)
+      if (!p) return
+      const factor = Math.exp(-e.deltaY * 0.0015)
+      setView(zoomAt(latest.current.full, latest.current.view, factor, p))
+    }
+    svg.addEventListener('wheel', onWheel, { passive: false })
+    return () => svg.removeEventListener('wheel', onWheel)
+  }, [])
+
+  /** Zoom with the buttons, around the middle of what is on screen. */
+  function zoomBy(factor: number) {
+    setView((v) => zoomAt(full, v, factor, { x: shown.x + shown.width / 2, y: shown.y + shown.height / 2 }))
+  }
 
   /** Pointer position in room metres. */
   function pointerToRoom(e: PointerEvent): Point | null {
@@ -133,16 +186,60 @@ export function RoomView({
 
   const activeListener = listeners.find((l) => l.id === activeListenerId)
 
+  // Level labels above people: only those with space to spare are drawn, so they never pile
+  // up. The selected person goes first (always shown), then the active one, then everyone else.
+  const labelFont = unit * 0.75
+  const rank = (l: Listener) => (isSelected('listener', l.id) ? 0 : l.id === activeListenerId ? 1 : 2)
+  const labelBoxes: LabelBox[] = [...listeners]
+    .sort((a, b) => rank(a) - rank(b))
+    .map((l) => {
+      const full = isSelected('listener', l.id)
+      const text = full ? `${l.label} · ${levelText(personLevels?.get(l.id))}` : shortLevelText(personLevels?.get(l.id))
+      const font = full ? unit * 0.9 : labelFont
+      const lines = full ? 2 : 1
+      return {
+        id: l.id,
+        x: l.x,
+        y: toSvgY(l.y) + size * 1.85 + (lines - 1) * font * 0.45 - font * 0.35,
+        width: text.length * font * 0.6 + unit * 0.2,
+        height: font * 1.15 * lines,
+      }
+    })
+  const labelled = labelsThatFit(labelBoxes)
+  const hiddenLabels = listeners.length - labelled.size
+
   return (
     <figure className="room-figure">
       <svg
         ref={svgRef}
-        className="room-svg"
-        viewBox={`${-margin} ${-margin} ${widthM + margin * 2} ${lengthM + margin * 2}`}
+        className={`room-svg${zoomable && zoom > 1 ? ' can-pan' : ''}`}
+        viewBox={`${shown.x} ${shown.y} ${shown.width} ${shown.height}`}
         role="img"
         aria-label={`Room ${widthM} m wide and ${lengthM} m long, with ${speakers.length} speakers and ${listeners.length} people`}
-        onPointerDown={() => onSelect(null)}
+        onPointerDown={(e) => {
+          // Pressing the floor: a click clears the selection; a drag pans (when zoomed in).
+          e.currentTarget.setPointerCapture(e.pointerId)
+          panning.current = { clientX: e.clientX, clientY: e.clientY, from: view, moved: false }
+        }}
+        onPointerUp={() => {
+          if (panning.current && !panning.current.moved) onSelect(null)
+          panning.current = null
+        }}
+        onPointerCancel={() => {
+          panning.current = null
+        }}
         onPointerMove={(e) => {
+          const pan = panning.current
+          if (pan) {
+            const dxPx = e.clientX - pan.clientX
+            const dyPx = e.clientY - pan.clientY
+            if (Math.hypot(dxPx, dyPx) > PAN_SLOP_PX) pan.moved = true
+            const pxPerUnit = svgRef.current?.getScreenCTM()?.a
+            if (pan.moved && zoomable && pxPerUnit) {
+              setView(panBy(full, pan.from, dxPx / pxPerUnit, dyPx / pxPerUnit))
+            }
+            return
+          }
           if (!levelMap) return
           const p = pointerToRoom(e)
           const inside = p && p.x >= 0 && p.y >= 0 && p.x <= widthM && p.y <= lengthM
@@ -332,7 +429,7 @@ export function RoomView({
           })}
         </g>
 
-        {overlay}
+        <RoomScaleContext value={{ unit, visible: shown }}>{overlay}</RoomScaleContext>
 
         {speakers.map((s) => {
           const selected = isSelected('speaker', s.id)
@@ -434,15 +531,59 @@ export function RoomView({
                     ears {l.z.toFixed(1)} m
                   </text>
                 </>
-              ) : (
-                <text className="item-label" y={size * 1.85} fontSize={unit * 0.75}>
+              ) : labelled.has(l.id) ? (
+                <text className="item-label" y={size * 1.85} fontSize={labelFont}>
                   {shortLevelText(personLevels?.get(l.id))}
                 </text>
-              )}
+              ) : null}
             </g>
           )
         })}
       </svg>
+      {zoomable && (
+        <div className="zoom-controls screen-only">
+          <button
+            type="button"
+            className="button small"
+            onClick={() => zoomBy(ZOOM_STEP)}
+            disabled={zoom >= 20}
+            aria-label="Zoom in"
+            title="Zoom in (or scroll)"
+          >
+            <ZoomIn size={14} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="button small"
+            onClick={() => zoomBy(1 / ZOOM_STEP)}
+            disabled={zoom <= 1}
+            aria-label="Zoom out"
+            title="Zoom out (or scroll)"
+          >
+            <ZoomOut size={14} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="button small"
+            onClick={() => setView(fitView(full))}
+            disabled={zoom <= 1}
+            aria-label="Show the whole room"
+            title="Show the whole room"
+          >
+            <Maximize size={14} aria-hidden="true" />
+          </button>
+          <span className="zoom-level" aria-live="polite">
+            {Math.round(zoom * 100)}%
+          </span>
+        </div>
+      )}
+      {zoomable && (
+        <p className="hint screen-only zoom-hint">
+          Scroll to zoom, drag the floor to move around.
+          {hiddenLabels > 0 &&
+            ` ${hiddenLabels} ${hiddenLabels === 1 ? 'level label is' : 'level labels are'} hidden to avoid overlapping: zoom in to see more, or point at a person.`}
+        </p>
+      )}
       {levelMap && (
         <figcaption className="map-readout" aria-live="polite">
           {pointer

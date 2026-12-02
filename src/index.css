@@ -1047,3 +1047,41 @@ select:focus-visible {
   border-left: 4px solid var(--listener);
   border-radius: 6px;
 }
+
+/* Zooming the flat room */
+.room-figure {
+  position: relative;
+}
+
+.room-svg.can-pan {
+  cursor: grab;
+}
+
+.room-svg.can-pan:active {
+  cursor: grabbing;
+}
+
+.zoom-controls {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  opacity: 0.95;
+}
+
+.zoom-level {
+  min-width: 3rem;
+  text-align: center;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.zoom-hint {
+  margin: 0.25rem 0 0;
+}

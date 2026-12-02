@@ -114,6 +114,7 @@ export function WorkedSheet({
           activeListenerId={null}
           onSelect={noop}
           onMove={noop}
+          zoomable={false}
         />
       </section>
 

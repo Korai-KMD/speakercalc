@@ -1,8 +1,9 @@
-import { useId } from 'react'
+import { useContext, useId } from 'react'
 import type { SpeakerModel } from '../model/library'
 import type { Listener } from '../model/listeners'
 import type { PlacedSpeaker } from '../model/speakers'
 import { flashingAt, ringsAt } from '../model/waves'
+import { RoomScaleContext } from './roomScale'
 import { clockText, useWaveClock, type WaveClockSettings } from './useWaveClock'
 
 /** Everything needed to draw the sound waves, in the flat view or in 3D. */
@@ -21,9 +22,14 @@ export function WavesLayer(props: WavesProps) {
   const { room, speakers, listeners, models, emit, speedMps, slowdown } = props
   const { tMs, cycleMs } = useWaveClock(props)
   const clipId = useId()
+  const scale = useContext(RoomScaleContext)
 
   const { widthM, lengthM } = room
-  const unit = Math.max(widthM, lengthM) / 40
+  // Same size unit as the room drawing, so rings stay thin when you zoom in.
+  const unit = scale?.unit ?? Math.max(widthM, lengthM) / 40
+  // The clock sits in the top-left corner of whatever part of the room is on screen.
+  const clockX = scale ? scale.visible.x + unit * 0.5 : 0
+  const clockY = scale ? scale.visible.y + unit * 1.2 : -unit * 2.7
   const toSvgY = (y: number) => lengthM - y
   const rings = ringsAt(tMs, speakers, models, emit, speedMps)
   const flashing = flashingAt(tMs, listeners, speakers, models, emit, speedMps).map((f) => f.listener)
@@ -71,7 +77,7 @@ export function WavesLayer(props: WavesProps) {
           strokeWidth={unit * 0.2}
         />
       ))}
-      <text className="wave-clock" x={0} y={-unit * 2.7} fontSize={unit * 0.7}>
+      <text className="wave-clock" x={clockX} y={clockY} fontSize={unit * 0.7}>
         {clockText(tMs, cycleMs, slowdown)}
       </text>
     </g>

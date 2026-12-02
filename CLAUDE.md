@@ -48,6 +48,11 @@ can check every answer.
 - Distance in metres (m), time in milliseconds (ms), level in dB SPL, power
   in watts (W), temperature in °C, speed in m/s. Put the unit in variable
   names, e.g. `distanceM`, `powerW`, `delayMs`, `splDb`.
+- Flat view zoom: scroll or the buttons zoom (1–20×) around the pointer;
+  drag the floor to pan. Symbols and text keep the same size on screen
+  while the room spreads out. People's level labels that would overlap are
+  hidden (selected person first, then the active one); pointing at a person
+  always shows their level. The printed sheet is never zoomed.
 - Heights: z is metres above the floor (z = 0 is the floor), up to the
   room's ceiling height. The room drawing stays a top-down view.
 - Origin (0, 0) is the room's bottom-left corner seen from above. x runs right
