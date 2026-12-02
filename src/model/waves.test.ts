@@ -6,7 +6,7 @@ import { delaysAtListener } from './delays'
 import type { SpeakerModel } from './library'
 import type { Listener } from './listeners'
 import type { PlacedSpeaker, SpeakerRole } from './speakers'
-import { arrivals, cycleLengthMs, emitTimes, ringsAt, strengthOf } from './waves'
+import { arrivals, cycleLengthMs, emitTimes, flashingAt, FLASH_MS, ringsAt, strengthOf } from './waves'
 
 const models = example.speakers as SpeakerModel[]
 const speakerAt = (label: string, role: SpeakerRole, x: number, y: number): PlacedSpeaker => ({
@@ -91,6 +91,22 @@ describe('arrivals', () => {
   it('with delays off, the nearby delay speaker arrives first: the echo problem', () => {
     const list = arrivals(listener, speakers, models, emitTimes(speakers, false), c)
     expect(list[0].speaker.id).toBe('Delay')
+  })
+})
+
+describe('flashingAt', () => {
+  const emit = emitTimes(speakers, true)
+  const first = arrivals(listener, speakers, models, emit, c)[0]
+
+  it('lights a listener up as a clap reaches them, with that clap', () => {
+    const flashes = flashingAt(first.arrivalMs + 1, [listener], speakers, models, emit, c)
+    expect(flashes).toHaveLength(1)
+    expect(flashes[0].arrival.speaker.label).toBe('Main')
+  })
+
+  it('is dark before the clap arrives and after the flash is over', () => {
+    expect(flashingAt(first.arrivalMs - 1, [listener], speakers, models, emit, c)).toHaveLength(0)
+    expect(flashingAt(first.arrivalMs + FLASH_MS, [listener], speakers, models, emit, c)).toHaveLength(0)
   })
 })
 

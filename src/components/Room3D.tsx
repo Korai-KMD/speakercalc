@@ -1,5 +1,5 @@
 import { RotateCcw } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js'
@@ -8,8 +8,18 @@ import { linkedMain } from '../model/links'
 import type { Listener } from '../model/listeners'
 import type { RoomObject } from '../model/objects'
 import type { PlacedSpeaker } from '../model/speakers'
-import { defaultCamera, gridStepFor, markerScale, roomCentre, toWorld } from '../model/view3d'
+import {
+  defaultCamera,
+  gridStepFor,
+  markerScale,
+  roomCentre,
+  roomClipPlanes,
+  toWorld,
+} from '../model/view3d'
+import { flashingAt, ringsAt } from '../model/waves'
 import type { Selection } from './RoomView'
+import { clockText, useWaveClock } from './useWaveClock'
+import type { WavesProps } from './WavesLayer'
 
 interface Props {
   room: Room
@@ -19,6 +29,8 @@ interface Props {
   selection: Selection | null
   activeListenerId: string | null
   onSelect: (selection: Selection | null) => void
+  /** Sound-wave settings when the Sound waves button is on, else null. */
+  waves: WavesProps | null
 }
 
 /** Everything that lives as long as the view: set up once, torn down on close. */
@@ -85,6 +97,121 @@ function outline(geometry: THREE.BufferGeometry, colour: string): THREE.LineSegm
   )
 }
 
+/** Bubbles are this see-through at their faintest (70 dB) … */
+const BUBBLE_FAINTEST = 0.05
+/** … and this solid at their strongest (120 dB). */
+const BUBBLE_STRONGEST = 0.45
+
+/**
+ * Sound waves in 3D: each clap is a see-through bubble growing from its
+ * speaker in every direction, cut off at the walls, floor and ceiling. Fainter
+ * as it gets quieter. Has its own clock, so only the bubbles redraw each frame.
+ */
+function Waves3D({ stage, waves }: { stage: Stage; waves: WavesProps }) {
+  const { room, speakers, listeners, models, emit, speedMps, slowdown } = waves
+  const { tMs, cycleMs } = useWaveClock(waves)
+  const bubbles = useRef(new Map<string, THREE.Mesh<THREE.SphereGeometry, THREE.MeshStandardMaterial>>())
+  const flashGroup = useRef<THREE.Group | null>(null)
+  const [colours] = useState(readColours)
+  const planes = useMemo(
+    () =>
+      roomClipPlanes(room).map(
+        (p) => new THREE.Plane(new THREE.Vector3(p.normal.x, p.normal.y, p.normal.z), p.constant),
+      ),
+    [room],
+  )
+
+  // Remove every bubble when the waves are switched off or the view closes.
+  useEffect(() => {
+    stage.renderer.localClippingEnabled = true
+    const all = bubbles.current
+    return () => {
+      for (const mesh of all.values()) {
+        stage.scene.remove(mesh)
+        mesh.geometry.dispose()
+        mesh.material.dispose()
+      }
+      all.clear()
+      if (flashGroup.current) removeGroup(stage.scene, flashGroup.current)
+      flashGroup.current = null
+      stage.render()
+    }
+  }, [stage])
+
+  // Every frame: grow, fade and place each bubble, and light up listeners a clap reaches.
+  useEffect(() => {
+    const rings = ringsAt(tMs, speakers, models, emit, speedMps)
+    const live = new Set<string>()
+    for (const ring of rings) {
+      live.add(ring.speaker.id)
+      let mesh = bubbles.current.get(ring.speaker.id)
+      if (!mesh) {
+        mesh = new THREE.Mesh(
+          new THREE.SphereGeometry(1, 48, 32),
+          new THREE.MeshStandardMaterial({
+            transparent: true,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+          }),
+        )
+        bubbles.current.set(ring.speaker.id, mesh)
+        stage.scene.add(mesh)
+      }
+      mesh.material.color.set(ring.speaker.role === 'main' ? colours.main : colours.delay)
+      mesh.material.opacity = BUBBLE_FAINTEST + (BUBBLE_STRONGEST - BUBBLE_FAINTEST) * ring.strength
+      mesh.material.clippingPlanes = planes
+      mesh.position.copy(v(ring.speaker))
+      mesh.scale.setScalar(ring.radiusM)
+      mesh.visible = true
+    }
+    for (const [id, mesh] of bubbles.current) {
+      if (!live.has(id)) mesh.visible = false
+    }
+
+    if (flashGroup.current) removeGroup(stage.scene, flashGroup.current)
+    flashGroup.current = null
+    const flashes = flashingAt(tMs, listeners, speakers, models, emit, speedMps)
+    if (flashes.length > 0) {
+      const k = markerScale(room)
+      const group = new THREE.Group()
+      for (const { listener, arrival } of flashes) {
+        const glow = new THREE.Mesh(
+          new THREE.SphereGeometry(0.6 * k, 16, 12),
+          new THREE.MeshBasicMaterial({ color: colours.listener, wireframe: true }),
+        )
+        glow.position.copy(v(listener))
+        group.add(glow)
+        const level = arrival.levelDb === null ? '' : ` ${arrival.levelDb.toFixed(1)} dB`
+        group.add(
+          label(
+            `${arrival.speaker.label} reaches ${listener.label}${level}`,
+            v({ ...listener, z: listener.z - 0.6 * k }),
+            'label-3d flash',
+          ),
+        )
+      }
+      stage.scene.add(group)
+      flashGroup.current = group
+    }
+    stage.render()
+  })
+
+  return <p className="wave-clock-3d">{clockText(tMs, cycleMs, slowdown)}</p>
+}
+
+/** Take a group out of the scene and free its memory and labels. */
+function removeGroup(scene: THREE.Scene, group: THREE.Group) {
+  scene.remove(group)
+  group.traverse((obj) => {
+    if (obj instanceof CSS2DObject) obj.element.remove()
+    if (obj instanceof THREE.Mesh || obj instanceof THREE.Line) {
+      obj.geometry.dispose()
+      const material = obj.material as THREE.Material | THREE.Material[]
+      for (const m of Array.isArray(material) ? material : [material]) m.dispose()
+    }
+  })
+}
+
 /**
  * The room in 3D: spin it with the mouse to look from any side. Drawing only;
  * every number comes from the same plan as the flat view.
@@ -97,6 +224,7 @@ export default function Room3D({
   selection,
   activeListenerId,
   onSelect,
+  waves,
 }: Props) {
   const holder = useRef<HTMLDivElement>(null)
   const stage = useRef<Stage | null>(null)
@@ -104,6 +232,8 @@ export default function Room3D({
   const onSelectRef = useRef(onSelect)
   const roomRef = useRef(room)
   const [failed, setFailed] = useState(false)
+  // The scene, once it is set up (the sound waves draw into it).
+  const [ready, setReady] = useState<Stage | null>(null)
   // Bumped when the system switches between light and dark, to redraw in the new colours.
   const [scheme, setScheme] = useState(0)
 
@@ -157,6 +287,7 @@ export default function Room3D({
     }
     controls.addEventListener('change', render)
     stage.current = { renderer, labels, scene, camera, controls, render }
+    setReady(stage.current)
     resetView()
 
     const resize = () => {
@@ -206,6 +337,7 @@ export default function Room3D({
       renderer.dispose()
       el.replaceChildren()
       stage.current = null
+      setReady(null)
     }
     // Set up once; resetView only reads refs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -333,17 +465,7 @@ export default function Room3D({
     pickable.current = picks
     s.render()
 
-    return () => {
-      s.scene.remove(group)
-      group.traverse((obj) => {
-        if (obj instanceof CSS2DObject) obj.element.remove()
-        if (obj instanceof THREE.Mesh || obj instanceof THREE.Line) {
-          obj.geometry.dispose()
-          const material = obj.material as THREE.Material | THREE.Material[]
-          for (const m of Array.isArray(material) ? material : [material]) m.dispose()
-        }
-      })
-    }
+    return () => removeGroup(s.scene, group)
   }, [room, speakers, listeners, objects, selection, activeListenerId, scheme])
 
   if (failed) {
@@ -363,6 +485,7 @@ export default function Room3D({
         role="img"
         aria-label={`3D view of the room, ${room.widthM} m wide, ${room.lengthM} m long and ${room.heightM} m high, with ${speakers.length} speakers and ${listeners.length} listeners`}
       />
+      {ready && waves && <Waves3D stage={ready} waves={waves} />}
       <button type="button" className="button small reset-3d" onClick={resetView}>
         <RotateCcw size={14} aria-hidden="true" /> Reset view
       </button>

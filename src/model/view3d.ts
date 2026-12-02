@@ -62,3 +62,20 @@ export function markerScale(room: Room): number {
 export function gridStepFor(room: Room): number {
   return Math.max(room.widthM, room.lengthM) > 50 ? 5 : 1
 }
+
+/**
+ * The six walls of the room as cut-off planes in the 3D scene. A point is
+ * kept where normal · point + constant ≥ 0 for every plane, which is exactly
+ * the inside of the room (as three.js clipping planes work). Used to cut
+ * sound-wave bubbles off at the walls, floor and ceiling.
+ */
+export function roomClipPlanes(room: Room): { normal: Vec3; constant: number }[] {
+  return [
+    { normal: { x: 1, y: 0, z: 0 }, constant: 0 }, // left wall, x ≥ 0
+    { normal: { x: -1, y: 0, z: 0 }, constant: room.widthM }, // right wall, x ≤ width
+    { normal: { x: 0, y: 1, z: 0 }, constant: 0 }, // floor, height ≥ 0
+    { normal: { x: 0, y: -1, z: 0 }, constant: room.heightM }, // ceiling, height ≤ ceiling
+    { normal: { x: 0, y: 0, z: -1 }, constant: 0 }, // stage wall, room y ≥ 0
+    { normal: { x: 0, y: 0, z: 1 }, constant: room.lengthM }, // back wall, room y ≤ length
+  ]
+}

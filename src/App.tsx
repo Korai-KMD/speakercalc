@@ -26,7 +26,7 @@ import { NumberField } from './components/NumberField'
 import { ResultsPanel } from './components/ResultsPanel'
 import { RoomView, type ItemKind, type Selection } from './components/RoomView'
 import { SpeakerPanel } from './components/SpeakerPanel'
-import { WavesLayer } from './components/WavesLayer'
+import { WavesLayer, type WavesProps } from './components/WavesLayer'
 import { WavesPanel } from './components/WavesPanel'
 import { WorkedSheet } from './components/WorkedSheet'
 import { alignInLineAndTime, setAllDelays } from './model/align'
@@ -161,6 +161,20 @@ function App() {
     ? arrivals(activeListener, audible, models, emit, speedMps)
     : []
   const powerRows = powerNeeds(audible, listeners, models, targetDb, headroomDb)
+  // The same sound-wave settings drive the flat rings and the 3D bubbles.
+  const waves: WavesProps | null = showWaves
+    ? {
+        room,
+        speakers: audible,
+        listeners,
+        models,
+        emit,
+        speedMps,
+        slowdown,
+        playing: wavesPlaying,
+        restartKey: wavesRestart,
+      }
+    : null
   const suggestion = activeListener ? suggestionFromRoom(levels, delays, activeListener.label) : null
 
   /**
@@ -566,11 +580,11 @@ function App() {
                     selection={selection}
                     activeListenerId={activeListenerId}
                     onSelect={select}
+                    waves={waves}
                   />
-                  {(showLevelMap || showWaves) && (
+                  {showLevelMap && (
                     <p className="hint">
-                      The level map and sound waves show in the flat view. Click “3D view” again to
-                      go back to it.
+                      The level map shows in the flat view. Click “3D view” again to go back to it.
                     </p>
                   )}
                 </Suspense>
@@ -585,19 +599,7 @@ function App() {
                   activeListenerId={activeListenerId}
                   levelMap={levelMap}
                   overlay={
-                    showWaves ? (
-                      <WavesLayer
-                        room={room}
-                        speakers={audible}
-                        listeners={listeners}
-                        models={models}
-                        emit={emit}
-                        speedMps={speedMps}
-                        slowdown={slowdown}
-                        playing={wavesPlaying}
-                        restartKey={wavesRestart}
-                      />
-                    ) : null
+                    waves ? <WavesLayer {...waves} /> : null
                   }
                   onAutoAlign={autoAlign}
                   onSelect={select}

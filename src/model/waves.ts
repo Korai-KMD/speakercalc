@@ -89,6 +89,34 @@ export function arrivals(
     .sort((a, b) => a.arrivalMs - b.arrivalMs)
 }
 
+/** How long a listener lights up when a clap reaches them, in ms of sound. */
+export const FLASH_MS = 3
+
+export interface Flash {
+  listener: Listener
+  /** The clap that is reaching them right now. */
+  arrival: Arrival
+}
+
+/** Listeners a clap is reaching at time tMs (within FLASH_MS of it arriving), with that clap. */
+export function flashingAt(
+  tMs: number,
+  listeners: readonly Listener[],
+  speakers: readonly PlacedSpeaker[],
+  models: readonly SpeakerModel[],
+  emit: ReadonlyMap<string, number>,
+  speedMps: number,
+): Flash[] {
+  const flashes: Flash[] = []
+  for (const listener of listeners) {
+    const arrival = arrivals(listener, speakers, models, emit, speedMps).find(
+      (a) => tMs >= a.arrivalMs && tMs - a.arrivalMs < FLASH_MS,
+    )
+    if (arrival) flashes.push({ listener, arrival })
+  }
+  return flashes
+}
+
 /** How long one run of the animation lasts: until the last ring has crossed the room, corner to corner through the air. */
 export function cycleLengthMs(
   room: Room,

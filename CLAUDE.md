@@ -64,7 +64,10 @@ can check every answer.
   drawn as a ring (the ball seen from above) growing at c from the moment it
   fires (mains at 0 ms, delay speakers after their delay for the selected
   listener). Ring thickness and opacity show the level at the ring, from
-  70 dB (faintest) to 120 dB (strongest). Slowed down 50–400×.
+  70 dB (faintest) to 120 dB (strongest). Slowed down 50–400×. In the 3D
+  view the same clap is a see-through bubble (more see-through when quieter)
+  cut off at the walls, floor and ceiling; both views share one clock
+  (`useWaveClock`) and the maths in `waves.ts`.
 
 ## The acoustics rules
 

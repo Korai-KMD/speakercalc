@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { distance3d } from '../acoustics/geometry'
-import { defaultCamera, gridStepFor, markerScale, roomCentre, toWorld } from './view3d'
+import {
+  defaultCamera,
+  gridStepFor,
+  markerScale,
+  roomCentre,
+  roomClipPlanes,
+  toWorld,
+} from './view3d'
 
 const room = { widthM: 20, lengthM: 30, heightM: 8 }
 
@@ -41,5 +48,28 @@ describe('markerScale and gridStepFor', () => {
   it('uses a coarser floor grid in big rooms', () => {
     expect(gridStepFor(room)).toBe(1)
     expect(gridStepFor({ widthM: 60, lengthM: 120, heightM: 20 })).toBe(5)
+  })
+})
+
+describe('roomClipPlanes', () => {
+  const keeps = (p: { x: number; y: number; z: number }) =>
+    roomClipPlanes(room).every((pl) => {
+      const w = toWorld(p)
+      return pl.normal.x * w.x + pl.normal.y * w.y + pl.normal.z * w.z + pl.constant >= 0
+    })
+
+  it('keeps everything inside the room, walls included', () => {
+    expect(keeps({ x: 10, y: 15, z: 4 })).toBe(true)
+    expect(keeps({ x: 0, y: 0, z: 0 })).toBe(true)
+    expect(keeps({ x: 20, y: 30, z: 8 })).toBe(true)
+  })
+
+  it('cuts off anything past a wall, under the floor or above the ceiling', () => {
+    expect(keeps({ x: -0.1, y: 15, z: 4 })).toBe(false)
+    expect(keeps({ x: 20.1, y: 15, z: 4 })).toBe(false)
+    expect(keeps({ x: 10, y: -0.1, z: 4 })).toBe(false)
+    expect(keeps({ x: 10, y: 30.1, z: 4 })).toBe(false)
+    expect(keeps({ x: 10, y: 15, z: -0.1 })).toBe(false)
+    expect(keeps({ x: 10, y: 15, z: 8.1 })).toBe(false)
   })
 })
