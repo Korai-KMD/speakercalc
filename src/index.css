@@ -802,3 +802,47 @@ select:focus-visible {
   padding: 0.2rem 0.6rem;
   font-size: 0.85rem;
 }
+
+/* Sound waves */
+.wave circle {
+  fill: none;
+}
+
+.wave-main circle {
+  stroke: var(--main);
+}
+
+.wave-delay circle {
+  stroke: var(--delay);
+}
+
+.wave-label {
+  fill: var(--text);
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: var(--floor);
+}
+
+.wave-flash {
+  fill: none;
+  stroke: var(--listener);
+}
+
+.wave-clock {
+  fill: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.checkbox {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  margin: 0.25rem 0;
+  cursor: pointer;
+}
+
+.panel-subhead {
+  font-size: 1rem;
+  margin: 1rem 0 0.4rem;
+}

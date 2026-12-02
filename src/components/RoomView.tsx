@@ -1,4 +1,4 @@
-import { useRef, useState, type PointerEvent } from 'react'
+import { useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { clampToRoom, distance, type Point, type Room } from '../acoustics/geometry'
 import { bandIndex, levelAt, type LevelMap } from '../model/levelMap'
 import type { SpeakerModel } from '../model/library'
@@ -23,6 +23,8 @@ interface Props {
   activeListenerId: string | null
   /** When given, the room floor is shaded by level. */
   levelMap?: LevelMap | null
+  /** Extra drawing in room metres (e.g. sound waves), above the floor and below the speakers. */
+  overlay?: ReactNode
   onSelect: (selection: Selection | null) => void
   onMove: (kind: ItemKind, id: string, position: Point) => void
 }
@@ -41,6 +43,7 @@ export function RoomView({
   selection,
   activeListenerId,
   levelMap = null,
+  overlay = null,
   onSelect,
   onMove,
 }: Props) {
@@ -235,6 +238,8 @@ export function RoomView({
             })}
           </g>
         )}
+
+        {overlay}
 
         {speakers.map((s) => {
           const selected = isSelected('speaker', s.id)

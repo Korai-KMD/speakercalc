@@ -9,10 +9,11 @@ import {
   Speaker,
   Undo2,
   UserPlus,
+  Waves,
 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import exampleLibrary from '../data/speakers.example.json'
-import { DEFAULT_OFFSET_MS } from './acoustics/acoustics'
+import { DEFAULT_OFFSET_MS, speedOfSound } from './acoustics/acoustics'
 import { clampToRoom, type Point, type Room } from './acoustics/geometry'
 import { DelayPanel } from './components/DelayPanel'
 import { LibraryPanel } from './components/LibraryPanel'
@@ -24,6 +25,8 @@ import { NumberField } from './components/NumberField'
 import { ResultsPanel } from './components/ResultsPanel'
 import { RoomView, type ItemKind, type Selection } from './components/RoomView'
 import { SpeakerPanel } from './components/SpeakerPanel'
+import { WavesLayer } from './components/WavesLayer'
+import { WavesPanel } from './components/WavesPanel'
 import { WorkedSheet } from './components/WorkedSheet'
 import { delaysAtListener } from './model/delays'
 import { record, redo, startHistory, undo } from './model/history'
@@ -40,6 +43,7 @@ import {
   type PlacedSpeaker,
   type SpeakerRole,
 } from './model/speakers'
+import { arrivals, emitTimes } from './model/waves'
 
 const MIN_ROOM_M = 1
 const MAX_ROOM_M = 200
@@ -84,6 +88,9 @@ const NUDGE_M = 0.1
 const NUDGE_BIG_M = 1
 
 /** True when the key press is meant for a text box or menu, not the room. */
+/** People who ask their system for less motion don't get animation that starts by itself. */
+const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
 function isTyping(e: KeyboardEvent): boolean {
   return (e.target as HTMLElement).closest('input, select, textarea') !== null
 }
@@ -100,6 +107,11 @@ function App() {
   const [activeListenerId, setActiveListenerId] = useState<string | null>(null)
   const [showLevelMap, setShowLevelMap] = useState(false)
   const [showListeningTest, setShowListeningTest] = useState(false)
+  const [showWaves, setShowWaves] = useState(false)
+  const [wavesPlaying, setWavesPlaying] = useState(false)
+  const [slowdown, setSlowdown] = useState(100)
+  const [wavesUseDelays, setWavesUseDelays] = useState(true)
+  const [wavesRestart, setWavesRestart] = useState(0)
 
   const selectedSpeaker =
     selection?.kind === 'speaker' ? (speakers.find((s) => s.id === selection.id) ?? null) : null
@@ -116,6 +128,11 @@ function App() {
     () => (showLevelMap ? buildLevelMap(room, speakers, models) : null),
     [showLevelMap, room, speakers, models],
   )
+  const speedMps = speedOfSound(temperatureC)
+  const emit = emitTimes(speakers, delays, wavesUseDelays)
+  const listenerArrivals = activeListener
+    ? arrivals(activeListener, speakers, models, emit, speedMps)
+    : []
   const powerRows = powerNeeds(speakers, listeners, models, targetDb, headroomDb)
   const suggestion = activeListener ? suggestionFromRoom(levels, delays, activeListener.label) : null
 
@@ -346,6 +363,18 @@ function App() {
             >
               <Headphones size={16} aria-hidden="true" /> Listening test
             </button>
+            <button
+              type="button"
+              className="button"
+              aria-pressed={showWaves}
+              onClick={() => {
+                setShowWaves(!showWaves)
+                setWavesPlaying(!showWaves && !prefersReducedMotion())
+                setWavesRestart((n) => n + 1)
+              }}
+            >
+              <Waves size={16} aria-hidden="true" /> Sound waves
+            </button>
             <button type="button" className="button" onClick={() => window.print()}>
               <Printer size={16} aria-hidden="true" /> Print worked sheet
             </button>
@@ -442,6 +471,21 @@ function App() {
                 selection={selection}
                 activeListenerId={activeListenerId}
                 levelMap={levelMap}
+                overlay={
+                  showWaves ? (
+                    <WavesLayer
+                      room={room}
+                      speakers={speakers}
+                      listeners={listeners}
+                      models={models}
+                      emit={emit}
+                      speedMps={speedMps}
+                      slowdown={slowdown}
+                      playing={wavesPlaying}
+                      restartKey={wavesRestart}
+                    />
+                  ) : null
+                }
                 onSelect={select}
                 onMove={move}
               />
@@ -509,6 +553,22 @@ function App() {
                 </div>
               )}
             </section>
+            {showWaves && (
+              <WavesPanel
+                playing={wavesPlaying}
+                onPlayPause={() => setWavesPlaying(!wavesPlaying)}
+                onRestart={() => setWavesRestart((n) => n + 1)}
+                slowdown={slowdown}
+                onSlowdownChange={setSlowdown}
+                useDelays={wavesUseDelays}
+                onUseDelaysChange={(on) => {
+                  setWavesUseDelays(on)
+                  setWavesRestart((n) => n + 1)
+                }}
+                listener={activeListener}
+                arrivals={listenerArrivals}
+              />
+            )}
             {showListeningTest && <ListeningTest suggestion={suggestion} />}
           </div>
 

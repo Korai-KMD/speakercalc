@@ -56,6 +56,10 @@ can check every answer.
   level at each square's centre. Five fixed 5 dB bands of one blue: under 85,
   85–90, 90–95, 95–100, 100 and over. Colours were checked with the dataviz
   palette validator; don't add bands or change colours without re-checking.
+- Sound waves: one clap per speaker, a ring growing at c from the moment it
+  fires (mains at 0 ms, delay speakers after their delay for the selected
+  listener). Ring thickness and opacity show the level at the ring, from
+  70 dB (faintest) to 120 dB (strongest). Slowed down 50–400×.
 
 ## The acoustics rules
 
