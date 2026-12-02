@@ -19,6 +19,7 @@
   --danger: #b42318;
   --listener: #008a17;
   --object: rgba(107, 114, 128, 0.25);
+  --warn: #9a5b00;
   --band-0: #84b9f3;
   --band-1: #519ced;
   --band-2: #257de0;
@@ -41,6 +42,7 @@
     --wall: #e5e7eb;
     --danger: #f87171;
     --listener: #0aac23;
+    --warn: #fbb315;
     --band-0: #1757ac;
     --band-1: #257de0;
     --band-2: #519ced;
@@ -778,4 +780,25 @@ select:focus-visible {
 
 .field input[type='text'] {
   font: inherit;
+}
+
+/* Amplifier power status */
+.status-ok,
+.status-warn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.3rem 0 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.status-warn {
+  color: var(--warn);
+}
+
+.button.small {
+  padding: 0.2rem 0.6rem;
+  font-size: 0.85rem;
 }

@@ -33,6 +33,8 @@ describe('buildWorkedSheet', () => {
       models,
       temperatureC: 20,
       offsetMs: 15,
+      targetDb: 95,
+      headroomDb: 6,
     })
     const level = sheet.listeners[0].levels[0]
     expect(level.steps.join('\n')).toContain('97 + 10 × log10(100) − 20 × log10(8.00)')
@@ -41,7 +43,15 @@ describe('buildWorkedSheet', () => {
   })
 
   it('shows the speed of sound working, matching the hand calculation at 20 °C', () => {
-    const sheet = buildWorkedSheet({ speakers: [], listeners: [], models, temperatureC: 20, offsetMs: 15 })
+    const sheet = buildWorkedSheet({
+      speakers: [],
+      listeners: [],
+      models,
+      temperatureC: 20,
+      offsetMs: 15,
+      targetDb: 95,
+      headroomDb: 6,
+    })
     expect(sheet.speed.steps[0]).toBe('c = 331.3 + 0.606 × 20 = 343.42 m/s')
     expect(sheet.speed.answer).toBe(`${expected('speed-of-sound-20c', 'metresPerSecond').toFixed(1)} m/s`)
   })
@@ -53,6 +63,8 @@ describe('buildWorkedSheet', () => {
       models,
       temperatureC: 20,
       offsetMs: 15,
+      targetDb: 95,
+      headroomDb: 6,
     })
     const delay = sheet.listeners[0].delays[0]
     expect(delay.steps.join('\n')).toContain('(20.00 − 5.00) ÷ 343.42 × 1000 + 15')
@@ -66,6 +78,8 @@ describe('buildWorkedSheet', () => {
       models,
       temperatureC: 20,
       offsetMs: 15,
+      targetDb: 95,
+      headroomDb: 6,
     })
     const total = sheet.listeners[0].total
     expect(total?.steps[0]).toContain('10^(98.94/10) + 10^(98.94/10)')
@@ -79,6 +93,8 @@ describe('buildWorkedSheet', () => {
       models,
       temperatureC: 20,
       offsetMs: 15,
+      targetDb: 95,
+      headroomDb: 6,
     })
     expect(sheet.listeners[0].levels[0].warning).toContain('0 m')
     expect(sheet.listeners[0].total).toBeNull()
@@ -92,9 +108,27 @@ describe('buildWorkedSheet', () => {
       models,
       temperatureC: 20,
       offsetMs: 15,
+      targetDb: 95,
+      headroomDb: 6,
     })
     const delay = sheet.listeners[0].delays[0]
     expect(delay.answer).toBe('0.0 ms')
     expect(delay.warning).toContain('further')
+  })
+
+  it('writes out the amplifier power with its working', () => {
+    const sheet = buildWorkedSheet({
+      speakers: [speakerAt('S1', 'main', 10, 12)], // 8 m from the listener, 97 dB model
+      listeners: [listener],
+      models,
+      temperatureC: 20,
+      offsetMs: 15,
+      targetDb: 95,
+      headroomDb: 6,
+    })
+    const p = sheet.power[0]
+    expect(p.steps.join('\n')).toContain('10^((95 + 6 − 97 + 18.06) ÷ 10)')
+    // 10^2.206 = 160.7 W, more than the 100 W it is set to.
+    expect(p.answer).toBe('161 W needed. Set to 100 W: too low. Rated 300 W.')
   })
 })

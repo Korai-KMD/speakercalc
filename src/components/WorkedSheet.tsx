@@ -14,6 +14,8 @@ interface Props {
   models: readonly SpeakerModel[]
   temperatureC: number
   offsetMs: number
+  targetDb: number
+  headroomDb: number
 }
 
 const noop = () => {}
@@ -38,8 +40,16 @@ function WorkingBlock({ w }: { w: Working }) {
  * The printable worked sheet. Hidden on screen; the print stylesheet shows
  * only this when you print (and you can save it as a PDF from there).
  */
-export function WorkedSheet({ room, speakers, listeners, objects, models, temperatureC, offsetMs }: Props) {
-  const sheet = buildWorkedSheet({ speakers, listeners, models, temperatureC, offsetMs })
+export function WorkedSheet({ room, speakers, listeners, objects, models, temperatureC, offsetMs, targetDb, headroomDb }: Props) {
+  const sheet = buildWorkedSheet({
+    speakers,
+    listeners,
+    models,
+    temperatureC,
+    offsetMs,
+    targetDb,
+    headroomDb,
+  })
   const today = new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' })
 
   return (
@@ -194,6 +204,20 @@ export function WorkedSheet({ room, speakers, listeners, objects, models, temper
           ))}
         </section>
       ))}
+
+      <section>
+        <h2>Amplifier power</h2>
+        <p className="sheet-small">
+          Target {targetDb} dB at every listener, plus {headroomDb} dB headroom. Each listener is
+          covered by their nearest speaker; each speaker needs enough power, on its own, for the
+          furthest listener it covers.
+        </p>
+        {sheet.power.length === 0 ? (
+          <p>No speaker covers a listener yet.</p>
+        ) : (
+          sheet.power.map((w) => <WorkingBlock key={w.title} w={w} />)
+        )}
+      </section>
 
       <section>
         <h2>Assumptions</h2>

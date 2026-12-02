@@ -8,6 +8,7 @@ import type { Point } from '../acoustics/geometry'
 import { delaysAtListener } from './delays'
 import { levelsAtListener, type Listener } from './listeners'
 import type { SpeakerModel } from './library'
+import { powerNeeds } from './power'
 import type { PlacedSpeaker } from './speakers'
 
 /** One answer with its working. */
@@ -32,6 +33,8 @@ export interface ListenerSheet {
 export interface WorkedSheet {
   speed: Working
   listeners: ListenerSheet[]
+  /** Amplifier power for each speaker that covers at least one listener. */
+  power: Working[]
 }
 
 export interface SheetInput {
@@ -40,6 +43,8 @@ export interface SheetInput {
   models: readonly SpeakerModel[]
   temperatureC: number
   offsetMs: number
+  targetDb: number
+  headroomDb: number
 }
 
 const m = (v: number) => v.toFixed(2)
@@ -55,7 +60,7 @@ function distanceStep(a: Point, b: Point, d: number): string {
 }
 
 export function buildWorkedSheet(input: SheetInput): WorkedSheet {
-  const { speakers, listeners, models, temperatureC, offsetMs } = input
+  const { speakers, listeners, models, temperatureC, offsetMs, targetDb, headroomDb } = input
 
   const speedMps = speedOfSound(temperatureC)
   const speed: Working = {
@@ -65,8 +70,45 @@ export function buildWorkedSheet(input: SheetInput): WorkedSheet {
     answer: `${speedMps.toFixed(1)} m/s`,
   }
 
+  const power: Working[] = powerNeeds(speakers, listeners, models, targetDb, headroomDb)
+    .filter((r) => r.furthest !== null)
+    .map((r) => {
+      const title = `${r.speaker.label} amplifier power`
+      const formula = 'power = 10^((target + headroom − sensitivity + 20 × log10(distance)) ÷ 10)'
+      const far = r.furthest as { listener: Listener; distanceM: number }
+      const coverStep = `Nearest speaker for ${r.covers.map((l) => l.label).join(', ')}. Furthest: ${far.listener.label} at ${m(far.distanceM)} m`
+      if (r.neededW === null || !r.model) {
+        return { title, formula, steps: [coverStep], answer: '—', warning: r.problem }
+      }
+      const sens = r.model.sensitivityDb
+      const exponent = (targetDb + headroomDb - sens + distanceLossDb(far.distanceM)) / 10
+      const rated = r.model.powerContinuousW
+      const setTo = `Set to ${Math.round(r.speaker.powerW)} W`
+      const verdict =
+        r.status === 'over-rating'
+          ? `More than its ${rated} W rating.`
+          : r.status === 'raise'
+            ? `${setTo}: too low. Rated ${rated} W.`
+            : `${setTo}: enough.`
+      return {
+        title,
+        formula,
+        steps: [
+          coverStep,
+          `power = 10^((${plain(targetDb)} + ${plain(headroomDb)} − ${plain(sens)} + 20 × log10(${m(far.distanceM)})) ÷ 10)`,
+          `      = 10^((${plain(targetDb)} + ${plain(headroomDb)} − ${plain(sens)} + ${db2(distanceLossDb(far.distanceM))}) ÷ 10) = 10^${exponent.toFixed(3)} = ${r.neededW.toFixed(1)} W`,
+        ],
+        answer: `${Math.round(r.neededW)} W needed. ${verdict}`,
+        warning:
+          r.status === 'over-rating'
+            ? 'Not enough even at full rated power: move it closer, add a delay speaker, or use a louder model.'
+            : undefined,
+      }
+    })
+
   return {
     speed,
+    power,
     listeners: listeners.map((listener) => {
       const notes: string[] = []
       const levelResult = levelsAtListener(listener, speakers, models)

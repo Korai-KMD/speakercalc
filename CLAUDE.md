@@ -77,6 +77,9 @@ Use only these formulas. Do not substitute others.
   further from the listener than the main speakers.
 - **Amplifier power:** `powerW = 10^((targetSpl + headroom − sensitivity + 20·log10(distanceM)) / 10)`.
   Default headroom is **6 dB** (4× the power), shown separately on the sheet.
+  **Power check:** each listener is covered by their nearest speaker; a
+  speaker needs `amplifierPower(target, …, furthest covered listener)` on its
+  own (other speakers ignored, so it errs safe). Default target **95 dB**.
 - **"Twice as loud"** means **+10 dB** (10× the power).
 - **Edge cases:** distance ≤ 0 or power ≤ 0 throws a `RangeError` with a
   clear message. The UI catches it and shows a readable message (e.g. "too

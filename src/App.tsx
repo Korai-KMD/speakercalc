@@ -19,6 +19,7 @@ import { LibraryPanel } from './components/LibraryPanel'
 import { ListenerPanel } from './components/ListenerPanel'
 import { ListeningTest } from './components/ListeningTest'
 import { ObjectPanel } from './components/ObjectPanel'
+import { PowerPanel } from './components/PowerPanel'
 import { NumberField } from './components/NumberField'
 import { ResultsPanel } from './components/ResultsPanel'
 import { RoomView, type ItemKind, type Selection } from './components/RoomView'
@@ -31,6 +32,7 @@ import { suggestionFromRoom } from './model/listeningTest'
 import { mergeLibrary, parseLibrary, parseLibraryText, type SpeakerModel } from './model/library'
 import { createListener, levelsAtListener, type Listener } from './model/listeners'
 import { createObject, keepObjectInside, type RoomObject } from './model/objects'
+import { DEFAULT_HEADROOM_DB, DEFAULT_TARGET_DB, powerNeeds } from './model/power'
 import {
   changeModel,
   createSpeaker,
@@ -58,6 +60,9 @@ interface Plan {
   room: Room
   temperatureC: number
   offsetMs: number
+  /** Level to reach at every listener, in dB. */
+  targetDb: number
+  headroomDb: number
   speakers: PlacedSpeaker[]
   listeners: Listener[]
   objects: RoomObject[]
@@ -67,6 +72,8 @@ const START_PLAN: Plan = {
   room: { widthM: 20, lengthM: 30 },
   temperatureC: 20,
   offsetMs: DEFAULT_OFFSET_MS,
+  targetDb: DEFAULT_TARGET_DB,
+  headroomDb: DEFAULT_HEADROOM_DB,
   speakers: [],
   listeners: [],
   objects: [],
@@ -84,7 +91,7 @@ function isTyping(e: KeyboardEvent): boolean {
 function App() {
   const [history, setHistory] = useState(() => startHistory(START_PLAN))
   const plan = history.present
-  const { room, temperatureC, offsetMs, speakers, listeners, objects } = plan
+  const { room, temperatureC, offsetMs, targetDb, headroomDb, speakers, listeners, objects } = plan
   const [models, setModels] = useState<SpeakerModel[]>(startingLibrary)
   const [chosenModelId, setChosenModelId] = useState(() => models[0].id)
   const [importMessage, setImportMessage] = useState<ImportMessage>(null)
@@ -109,6 +116,7 @@ function App() {
     () => (showLevelMap ? buildLevelMap(room, speakers, models) : null),
     [showLevelMap, room, speakers, models],
   )
+  const powerRows = powerNeeds(speakers, listeners, models, targetDb, headroomDb)
   const suggestion = activeListener ? suggestionFromRoom(levels, delays, activeListener.label) : null
 
   /**
@@ -513,6 +521,15 @@ function App() {
               offsetMs={offsetMs}
               onOffsetChange={(o) => change('offset', (p) => ({ ...p, offsetMs: o }))}
             />
+            <PowerPanel
+              rows={powerRows}
+              targetDb={targetDb}
+              headroomDb={headroomDb}
+              hasListeners={listeners.length > 0}
+              onTargetChange={(t) => change('target', (p) => ({ ...p, targetDb: t }))}
+              onHeadroomChange={(h) => change('headroom', (p) => ({ ...p, headroomDb: h }))}
+              onSetPower={(id, powerW) => updateSpeaker(id, { powerW }, `power:${id}`)}
+            />
           </aside>
         </div>
       </div>
@@ -524,6 +541,8 @@ function App() {
         models={models}
         temperatureC={temperatureC}
         offsetMs={offsetMs}
+        targetDb={targetDb}
+        headroomDb={headroomDb}
       />
     </>
   )
