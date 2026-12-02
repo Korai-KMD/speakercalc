@@ -4,6 +4,7 @@
  * room's bottom-left corner.
  */
 import { clampToRoom, type Room } from '../acoustics/geometry'
+import type { SpeakerModel } from './library'
 
 export type SpeakerRole = 'main' | 'delay'
 
@@ -11,6 +12,10 @@ export interface PlacedSpeaker {
   id: string
   label: string
   role: SpeakerRole
+  /** The library model this speaker uses. */
+  modelId: string
+  /** Amplifier power in watts. More than 0, at most the model's continuous power. */
+  powerW: number
   /** Metres across the room. */
   x: number
   /** Metres along the room. */
@@ -27,18 +32,36 @@ export function nextLabel(speakers: readonly PlacedSpeaker[]): string {
 }
 
 /**
- * A new speaker near the middle of the room. Each new one is nudged 1 m
- * across from the last so they do not stack on top of each other.
+ * A new speaker near the middle of the room, driven at the model's full
+ * continuous power. Each new one is nudged 1 m across from the last so they
+ * do not stack on top of each other.
  */
 export function createSpeaker(
   speakers: readonly PlacedSpeaker[],
   role: SpeakerRole,
+  model: SpeakerModel,
   room: Room,
   id: string,
 ): PlacedSpeaker {
   const nudgeM = speakers.length % 5
   const position = clampToRoom({ x: room.widthM / 2 + nudgeM, y: room.lengthM / 2 }, room)
-  return { id, label: nextLabel(speakers), role, ...position }
+  return {
+    id,
+    label: nextLabel(speakers),
+    role,
+    modelId: model.id,
+    powerW: model.powerContinuousW,
+    ...position,
+  }
+}
+
+/** Switch a speaker to another model. Power is lowered if the new model can't take it. */
+export function changeModel(speaker: PlacedSpeaker, model: SpeakerModel): PlacedSpeaker {
+  return {
+    ...speaker,
+    modelId: model.id,
+    powerW: Math.min(speaker.powerW, model.powerContinuousW),
+  }
 }
 
 /** Every speaker moved inside the room, e.g. after the room is made smaller. */

@@ -1,17 +1,20 @@
 import { MousePointerClick, Trash2 } from 'lucide-react'
 import type { Room } from '../acoustics/geometry'
+import type { SpeakerModel } from '../model/library'
 import type { PlacedSpeaker, SpeakerRole } from '../model/speakers'
 import { NumberField } from './NumberField'
 
 interface Props {
   speaker: PlacedSpeaker | null
+  models: readonly SpeakerModel[]
   room: Room
   onChange: (changes: Partial<PlacedSpeaker>) => void
+  onChangeModel: (modelId: string) => void
   onDelete: () => void
 }
 
 /** Settings for the selected speaker. */
-export function SpeakerPanel({ speaker, room, onChange, onDelete }: Props) {
+export function SpeakerPanel({ speaker, models, room, onChange, onChangeModel, onDelete }: Props) {
   if (!speaker) {
     return (
       <section className="panel">
@@ -24,20 +27,47 @@ export function SpeakerPanel({ speaker, room, onChange, onDelete }: Props) {
     )
   }
 
+  const model = models.find((m) => m.id === speaker.modelId)
+
   return (
     <section className="panel">
       <h2>Selected: {speaker.label}</h2>
       <div className="field">
-        <label htmlFor="speaker-role">Role</label>
+        <label htmlFor="speaker-model">Model</label>
         <select
-          id="speaker-role"
-          value={speaker.role}
-          onChange={(e) => onChange({ role: e.target.value as SpeakerRole })}
+          id="speaker-model"
+          value={speaker.modelId}
+          onChange={(e) => onChangeModel(e.target.value)}
         >
-          <option value="main">Main</option>
-          <option value="delay">Delay</option>
+          {models.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.manufacturer} {m.model}
+            </option>
+          ))}
         </select>
       </div>
+      <div className="field-row">
+        <NumberField
+          label="Power (W)"
+          value={speaker.powerW}
+          min={1}
+          max={model?.powerContinuousW ?? 1}
+          decimals={0}
+          onChange={(powerW) => onChange({ powerW })}
+        />
+        <div className="field">
+          <label htmlFor="speaker-role">Role</label>
+          <select
+            id="speaker-role"
+            value={speaker.role}
+            onChange={(e) => onChange({ role: e.target.value as SpeakerRole })}
+          >
+            <option value="main">Main</option>
+            <option value="delay">Delay</option>
+          </select>
+        </div>
+      </div>
+      {model && <p className="hint">This model is rated to {model.powerContinuousW} W.</p>}
       <div className="field-row">
         <NumberField
           label="Across, x (m)"

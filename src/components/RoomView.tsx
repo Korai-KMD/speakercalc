@@ -1,10 +1,12 @@
 import { useRef, type PointerEvent } from 'react'
 import { clampToRoom, type Point, type Room } from '../acoustics/geometry'
+import type { SpeakerModel } from '../model/library'
 import type { PlacedSpeaker } from '../model/speakers'
 
 interface Props {
   room: Room
   speakers: readonly PlacedSpeaker[]
+  models: readonly SpeakerModel[]
   selectedId: string | null
   onSelect: (id: string | null) => void
   onMove: (id: string, position: Point) => void
@@ -15,7 +17,7 @@ interface Props {
  * sees pixels. Room y runs up from the bottom wall; SVG y runs down, so
  * svgY = lengthM - y. That flip happens only in this file.
  */
-export function RoomView({ room, speakers, selectedId, onSelect, onMove }: Props) {
+export function RoomView({ room, speakers, models, selectedId, onSelect, onMove }: Props) {
   const svgRef = useRef<SVGSVGElement>(null)
   const draggingId = useRef<string | null>(null)
 
@@ -111,6 +113,7 @@ export function RoomView({ room, speakers, selectedId, onSelect, onMove }: Props
 
         {speakers.map((s) => {
           const selected = s.id === selectedId
+          const model = models.find((m) => m.id === s.modelId)
           return (
             <g
               key={s.id}
@@ -144,8 +147,11 @@ export function RoomView({ room, speakers, selectedId, onSelect, onMove }: Props
               />
               {/* Bigger invisible target so speakers are easy to grab. */}
               <circle className="speaker-hit" r={size * 1.2} />
-              <text className="speaker-label" y={-size * 1.1} fontSize={unit * 0.9}>
+              <text className="speaker-label" y={-size * 1.6} fontSize={unit * 0.9}>
                 {s.label}
+              </text>
+              <text className="speaker-detail" y={-size * 0.85} fontSize={unit * 0.6}>
+                {model?.model ?? 'Unknown model'}, {Math.round(s.powerW)} W
               </text>
             </g>
           )
