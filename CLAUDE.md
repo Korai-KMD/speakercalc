@@ -133,7 +133,10 @@ Use only these formulas. Do not substitute others.
   drawn only: they don't block sound. The sheet works out the loudest and
   quietest seat of each block.
 - **Speaker types:** "Add speaker" offers main or delay speakers on a
-  stand or hung from the ceiling, and foldback monitors. Hung (`mount:
+  stand or hung from the ceiling, and foldback monitors. Names say the type:
+  M1, M2, ... (main), D1, ... (delay), F1, ... (foldback), each counted
+  separately and never reused after a delete; changing the role gives the
+  next free name for the new role. Hung (`mount:
   "hung"`) only changes the drawing and the starting height (ceiling −
   0.5 m); the maths is the same. Foldback (`role: "foldback"`) starts on the
   stage at 0.3 m and is left out of every audience calculation (levels, map,

@@ -66,6 +66,7 @@ import { DEFAULT_HEADROOM_DB, DEFAULT_TARGET_DB, powerNeeds } from './model/powe
 import {
   audienceSpeakers,
   changeModel,
+  changeRole,
   createSpeaker,
   keepInsideRoom,
   type PlacedSpeaker,
@@ -521,19 +522,19 @@ function App() {
               </summary>
               <div className="add-menu-list">
                 <button type="button" className="button" onClick={() => addSpeaker('main')}>
-                  Main speaker <span className="library-detail">on a stand</span>
+                  Main stand
                 </button>
                 <button type="button" className="button" onClick={() => addSpeaker('main', 'hung')}>
-                  Main speaker <span className="library-detail">hung from the ceiling</span>
+                  Main hung
                 </button>
                 <button type="button" className="button" onClick={() => addSpeaker('delay')}>
-                  Delay speaker <span className="library-detail">on a stand</span>
+                  Delay stand
                 </button>
                 <button type="button" className="button" onClick={() => addSpeaker('delay', 'hung')}>
-                  Delay speaker <span className="library-detail">hung from the ceiling</span>
+                  Delay hung
                 </button>
                 <button type="button" className="button" onClick={() => addSpeaker('foldback')}>
-                  Foldback monitor <span className="library-detail">wedge facing the performers</span>
+                  Foldback speakers <span className="library-detail">wedge facing the performers</span>
                 </button>
               </div>
             </details>
@@ -663,10 +664,19 @@ function App() {
                 speaker={selectedSpeaker}
                 models={models}
                 room={room}
-                onChange={(changes) =>
-                  selectedSpeaker &&
-                  updateSpeaker(selectedSpeaker.id, changes, editGroup(selectedSpeaker.id, changes))
-                }
+                onChange={(changes) => {
+                  if (!selectedSpeaker) return
+                  const { role, ...rest } = changes
+                  // A new role gets a new name to match (M2 → D1, and so on).
+                  if (role && role !== selectedSpeaker.role) {
+                    setSpeakers(null, (list) =>
+                      list.map((s) => (s.id === selectedSpeaker.id ? changeRole(s, role, list) : s)),
+                    )
+                  }
+                  if (Object.keys(rest).length > 0) {
+                    updateSpeaker(selectedSpeaker.id, rest, editGroup(selectedSpeaker.id, rest))
+                  }
+                }}
                 onChangeModel={(modelId) =>
                   selectedSpeaker && setSpeakerModel(selectedSpeaker.id, modelId)
                 }

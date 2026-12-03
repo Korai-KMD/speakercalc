@@ -4,6 +4,7 @@ import type { SpeakerModel } from './library'
 import {
   audibleSpeakers,
   changeModel,
+  changeRole,
   createSpeaker,
   DEFAULT_DELAY_HEIGHT_M,
   DEFAULT_FOLDBACK_HEIGHT_M,
@@ -34,12 +35,32 @@ const speaker = (label: string, x = 1, y = 1): PlacedSpeaker => ({
 })
 
 describe('nextLabel', () => {
-  it('starts at S1 in an empty room', () => {
-    expect(nextLabel([])).toBe('S1')
+  it('starts at M1, D1 and F1 in an empty room', () => {
+    expect(nextLabel([], 'main')).toBe('M1')
+    expect(nextLabel([], 'delay')).toBe('D1')
+    expect(nextLabel([], 'foldback')).toBe('F1')
   })
 
-  it('is one more than the highest label, even after a delete', () => {
-    expect(nextLabel([speaker('S1'), speaker('S3')])).toBe('S4')
+  it('counts each role on its own', () => {
+    const list = [speaker('M1'), speaker('M2'), { ...speaker('D1'), role: 'delay' as const }]
+    expect(nextLabel(list, 'main')).toBe('M3')
+    expect(nextLabel(list, 'delay')).toBe('D2')
+  })
+
+  it('is one more than the highest name, even after a delete', () => {
+    expect(nextLabel([speaker('M1'), speaker('M3')], 'main')).toBe('M4')
+  })
+})
+
+describe('changeRole', () => {
+  it('gives the speaker the next free name for its new role', () => {
+    const list = [speaker('M1'), speaker('M2'), { ...speaker('D1'), role: 'delay' as const }]
+    expect(changeRole(list[1], 'delay', list)).toMatchObject({ role: 'delay', label: 'D2' })
+  })
+
+  it('keeps the name when the role does not change', () => {
+    const m1 = speaker('M1')
+    expect(changeRole(m1, 'main', [m1])).toBe(m1)
   })
 })
 
@@ -48,7 +69,7 @@ describe('createSpeaker', () => {
     const s = createSpeaker([], 'delay', exC4, room, 'a')
     expect(s).toEqual({
       id: 'a',
-      label: 'S1',
+      label: 'D1',
       role: 'delay',
       modelId: exC4.id,
       powerW: 60,

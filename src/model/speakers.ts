@@ -63,13 +63,33 @@ export interface PlacedSpeaker {
   z: number
 }
 
-/** The next free label: S1, S2, ... (one more than the highest in use). */
-export function nextLabel(speakers: readonly PlacedSpeaker[]): string {
+/** The first letter of each role's names: M1 (main), D1 (delay), F1 (foldback). */
+export const ROLE_LETTER: Record<SpeakerRole, string> = { main: 'M', delay: 'D', foldback: 'F' }
+
+/**
+ * The next free name for a role: M1, M2, ... for mains, D1, ... for delays,
+ * F1, ... for foldback. One more than the highest in use for that role, so
+ * a name is never reused after a delete.
+ */
+export function nextLabel(speakers: readonly PlacedSpeaker[], role: SpeakerRole): string {
+  const letter = ROLE_LETTER[role]
+  const pattern = new RegExp(`^${letter}(\\d+)$`)
   const highest = speakers.reduce((max, s) => {
-    const n = /^S(\d+)$/.exec(s.label)
+    const n = pattern.exec(s.label)
     return n ? Math.max(max, Number(n[1])) : max
   }, 0)
-  return `S${highest + 1}`
+  return `${letter}${highest + 1}`
+}
+
+/** The speaker with a new role, and a new name to match (a main M2 that becomes a delay is D-something). */
+export function changeRole(
+  speaker: PlacedSpeaker,
+  role: SpeakerRole,
+  speakers: readonly PlacedSpeaker[],
+): PlacedSpeaker {
+  if (role === speaker.role) return speaker
+  const others = speakers.filter((s) => s.id !== speaker.id)
+  return { ...speaker, role, label: nextLabel(others, role) }
 }
 
 /**
@@ -91,7 +111,7 @@ export function createSpeaker(
   const position = clampToRoom({ x: room.widthM / 2 + nudgeM, y: startY }, room)
   return {
     id,
-    label: nextLabel(speakers),
+    label: nextLabel(speakers, role),
     role,
     modelId: model.id,
     powerW: model.powerContinuousW,
