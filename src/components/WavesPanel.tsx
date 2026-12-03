@@ -11,6 +11,8 @@ interface Props {
   onSlowdownChange: (slowdown: number) => void
   useDelays: boolean
   onUseDelaysChange: (on: boolean) => void
+  /** People light up when a clap reaches them (W key). */
+  showFlash: boolean
   listener: Listener | null
   arrivals: readonly Arrival[]
 }
@@ -26,6 +28,7 @@ export function WavesPanel({
   onSlowdownChange,
   useDelays,
   onUseDelaysChange,
+  showFlash,
   listener,
   arrivals,
 }: Props) {
@@ -92,6 +95,10 @@ export function WavesPanel({
       <p className="hint">
         Turn this off to see the problem delay times fix: the nearby speaker gets to the listener
         first.
+      </p>
+      <p className="hint">
+        {showFlash ? 'Press W to hide' : 'The flash is off: press W to show'} the flash when the
+        sound reaches people.
       </p>
 
       {listener && arrivals.length > 0 && first && (

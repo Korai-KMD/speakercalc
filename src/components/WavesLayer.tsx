@@ -12,6 +12,8 @@ export interface WavesProps extends WaveClockSettings {
   speakers: readonly PlacedSpeaker[]
   listeners: readonly Listener[]
   models: readonly SpeakerModel[]
+  /** Light people up when a clap reaches them (W key turns it off and on). */
+  showFlash: boolean
 }
 
 /**
@@ -19,7 +21,7 @@ export interface WavesProps extends WaveClockSettings {
  * own clock so only this layer redraws each frame.
  */
 export function WavesLayer(props: WavesProps) {
-  const { room, speakers, listeners, models, emit, speedMps, slowdown } = props
+  const { room, speakers, listeners, models, emit, speedMps, slowdown, showFlash } = props
   const { tMs, cycleMs } = useWaveClock(props)
   const clipId = useId()
   const scale = useContext(RoomScaleContext)
@@ -32,7 +34,9 @@ export function WavesLayer(props: WavesProps) {
   const clockY = scale ? scale.visible.y + unit * 1.2 : -unit * 2.7
   const toSvgY = (y: number) => lengthM - y
   const rings = ringsAt(tMs, speakers, models, emit, speedMps)
-  const flashing = flashingAt(tMs, listeners, speakers, models, emit, speedMps).map((f) => f.listener)
+  const flashing = showFlash
+    ? flashingAt(tMs, listeners, speakers, models, emit, speedMps).map((f) => f.listener)
+    : []
 
   return (
     <g className="waves" pointerEvents="none">

@@ -93,7 +93,8 @@ can check every answer.
   rings: while the waves play, a "Sound waves report" in the right sidebar
   sums up each person's level, first sound and timing (fine, delay first,
   echo), loudest and quietest, and how many the sound has reached
-  (`model/wavesReport.ts`).
+  (`model/wavesReport.ts`). People light up (a flash ring) when a clap reaches
+  them; W turns that flash off or on (flat and 3D).
 
 ## The acoustics rules
 

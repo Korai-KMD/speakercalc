@@ -175,6 +175,8 @@ function App() {
   const [showListeningTest, setShowListeningTest] = useState(false)
   const [showWaves, setShowWaves] = useState(false)
   const [show3d, setShow3d] = useState(false)
+  // W turns the flash on people (when a sound wave reaches them) off or on.
+  const [showFlash, setShowFlash] = useState(true)
   // L turns grid lock on or off: dragged and nudged items land on grid points.
   const [gridLock, setGridLock] = useState(false)
   // A short message after "Sit everyone down" or "Fill seats with people".
@@ -237,6 +239,7 @@ function App() {
         slowdown,
         playing: wavesPlaying,
         restartKey: wavesRestart,
+        showFlash,
       }
     : null
   // The report beside the room while the waves play: what everyone hears.
@@ -563,6 +566,11 @@ function App() {
       if (mod && key === 'v' && clipboard) {
         e.preventDefault()
         paste()
+        return
+      }
+      if (key === 'w' && !mod) {
+        e.preventDefault()
+        setShowFlash((on) => !on)
         return
       }
       if (key === 'l' && !mod) {
@@ -1045,6 +1053,7 @@ function App() {
                   setWavesUseDelays(on)
                   setWavesRestart((n) => n + 1)
                 }}
+                showFlash={showFlash}
                 listener={activeListener}
                 arrivals={listenerArrivals}
               />
@@ -1053,6 +1062,13 @@ function App() {
           </div>
 
           <aside className="results sidebar">
+            {rowGroups.length > 0 && (
+              <PeopleByRowPanel
+                groups={rowGroups}
+                selectedPersonId={selection?.kind === 'listener' ? selection.id : null}
+                onSelectPerson={(id) => select({ kind: 'listener', id })}
+              />
+            )}
             {waves && report && (
               <WavesReport
                 report={report}
@@ -1061,13 +1077,6 @@ function App() {
               />
             )}
             <ResultsPanel listener={activeListener} levels={levels} />
-            {rowGroups.length > 0 && (
-              <PeopleByRowPanel
-                groups={rowGroups}
-                selectedPersonId={selection?.kind === 'listener' ? selection.id : null}
-                onSelectPerson={(id) => select({ kind: 'listener', id })}
-              />
-            )}
             <DelayPanel
               listener={activeListener}
               delays={delays}

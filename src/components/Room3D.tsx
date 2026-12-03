@@ -437,7 +437,7 @@ function yoke(W: number, H: number, D: number, k: number, f: Finish): { group: T
  * as it gets quieter. Has its own clock, so only the bubbles redraw each frame.
  */
 function Waves3D({ stage, waves }: { stage: Stage; waves: WavesProps }) {
-  const { room, speakers, listeners, models, emit, speedMps, slowdown } = waves
+  const { room, speakers, listeners, models, emit, speedMps, slowdown, showFlash } = waves
   const { tMs, cycleMs } = useWaveClock(waves)
   const bubbles = useRef(new Map<string, THREE.Mesh<THREE.SphereGeometry, THREE.MeshStandardMaterial>>())
   const flashGroup = useRef<THREE.Group | null>(null)
@@ -499,7 +499,7 @@ function Waves3D({ stage, waves }: { stage: Stage; waves: WavesProps }) {
 
     if (flashGroup.current) removeGroup(stage.scene, flashGroup.current)
     flashGroup.current = null
-    const flashes = flashingAt(tMs, listeners, speakers, models, emit, speedMps)
+    const flashes = showFlash ? flashingAt(tMs, listeners, speakers, models, emit, speedMps) : []
     if (flashes.length > 0) {
       const k = markerScale(room)
       const group = new THREE.Group()
