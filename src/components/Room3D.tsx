@@ -64,6 +64,7 @@ function readColours() {
     wall: get('--wall'),
     main: get('--main'),
     delay: get('--delay'),
+    foldback: get('--foldback'),
     listener: get('--listener'),
     object: get('--muted'),
     accent: get('--accent'),
@@ -429,20 +430,26 @@ export default function Room3D({
       if (o.label) group.add(label(o.label, v({ x: o.x, y: o.y, z: o.heightM + 0.3 * k })))
     }
 
-    // Speakers: boxes at their real height, on a thin pole down to the floor.
+    // Speakers: boxes at their real height, on a thin pole down to the floor, or hanging on
+    // a line from the ceiling. Foldback wedges are low, wide and tilted back at the stage.
     for (const sp of speakers) {
       const main = sp.role === 'main'
+      const foldback = sp.role === 'foldback'
       const size = (main ? 0.6 : 0.45) * k
-      const geometry = new THREE.BoxGeometry(size, size * 1.5, size)
+      const geometry = foldback
+        ? new THREE.BoxGeometry(size * 1.4, size * 0.6, size)
+        : new THREE.BoxGeometry(size, size * 1.5, size)
       const box = new THREE.Mesh(
         geometry,
         new THREE.MeshStandardMaterial({
-          color: main ? colours.main : colours.delay,
+          color: main ? colours.main : foldback ? colours.foldback : colours.delay,
           transparent: sp.muted,
           opacity: sp.muted ? 0.3 : 1,
         }),
       )
       box.position.copy(v(sp))
+      // A wedge leans back towards the stage wall (y = 0), where the performers are.
+      if (foldback) box.rotation.x = -0.5
       box.userData.selection = { kind: 'speaker', id: sp.id } satisfies Selection
       picks.push(box)
       group.add(box)
@@ -451,10 +458,12 @@ export default function Room3D({
         ring.position.copy(box.position)
         group.add(ring)
       }
-      group.add(line([v({ ...sp, z: 0 }), v(sp)], colours.wall, 0.35))
+      const hung = sp.mount === 'hung' && !foldback
+      if (hung) group.add(line([v(sp), v({ ...sp, z: room.heightM })], colours.wall, 0.8))
+      else if (!foldback) group.add(line([v({ ...sp, z: 0 }), v(sp)], colours.wall, 0.35))
       group.add(
         label(
-          `${sp.label}${sp.muted ? ' (muted)' : ''} · ${sp.z.toFixed(1)} m`,
+          `${sp.label}${foldback ? ' foldback' : ''}${hung ? ' (hung)' : ''}${sp.muted ? ' (muted)' : ''} · ${sp.z.toFixed(1)} m`,
           v({ ...sp, z: sp.z + size * 1.2 }),
         ),
       )

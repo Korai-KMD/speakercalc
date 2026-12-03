@@ -132,6 +132,16 @@ Use only these formulas. Do not substitute others.
   empty chair. Each is one undo step. Seats are
   drawn only: they don't block sound. The sheet works out the loudest and
   quietest seat of each block.
+- **Speaker types:** "Add speaker" offers main or delay speakers on a
+  stand or hung from the ceiling, and foldback monitors. Hung (`mount:
+  "hung"`) only changes the drawing and the starting height (ceiling −
+  0.5 m); the maths is the same. Foldback (`role: "foldback"`) starts on the
+  stage at 0.3 m and is left out of every audience calculation (levels, map,
+  seats, power, delays, waves, sheet): real wedges face the performers, and
+  our speakers radiate equally in all directions, so counting them would
+  wrongly raise audience levels. Use `audienceSpeakers()` for audience maths.
+  Instead each wedge shows the performer's level: `SPL` at its
+  `performerDistanceM` (default 1.5 m).
 - **Muted speakers:** a speaker can be muted (`muted`, starts false). It
   stays in the room with its settings, but every calculation (levels, level
   map, delays, waves, power check, listening test, worked sheet) leaves it
@@ -172,9 +182,11 @@ Use only these formulas. Do not substitute others.
   `data/speakers.example.json`): `id`, `manufacturer`, `model`,
   `description`, `sensitivityDb`, `powerContinuousW`, `maxSplDb`,
   `impedanceOhms`, `coverageHorizontalDeg`, `coverageVerticalDeg`.
-- **Placed speaker** (in the room): `id`, `label`, `modelId`, `x`, `y` (m),
-  `powerW`, `role` (`"main"` or `"delay"`), and `offsetMs` for delay
-  speakers. `powerW` must be > 0 and ≤ the model's `powerContinuousW`.
+- **Placed speaker** (in the room): `id`, `label`, `modelId`, `x`, `y`,
+  `z` (m), `powerW`, `role` (`"main"`, `"delay"` or `"foldback"`), `mount`
+  (`"stand"` or `"hung"`), `delayMs` and `linkedMainId` (delay speakers),
+  `performerDistanceM` (foldback), `muted`. `powerW` must be > 0 and ≤ the
+  model's `powerContinuousW`.
 - **Import validation:** if any speaker has a missing field, a wrong type or
   an impossible value, reject the whole file and list every problem with
   the speaker id and field. Nothing loads halfway, and the app never

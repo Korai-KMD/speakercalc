@@ -20,6 +20,8 @@ const speakerAt = (
   delayMs: 0,
   linkedMainId,
   muted: false,
+  mount: 'stand',
+  performerDistanceM: 1.5,
   x,
   y,
   z: 0,

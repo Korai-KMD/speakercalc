@@ -6,7 +6,9 @@ import {
   changeModel,
   createSpeaker,
   DEFAULT_DELAY_HEIGHT_M,
+  DEFAULT_FOLDBACK_HEIGHT_M,
   DEFAULT_MAIN_HEIGHT_M,
+  HUNG_BELOW_CEILING_M,
   keepInsideRoom,
   nextLabel,
   type PlacedSpeaker,
@@ -24,6 +26,8 @@ const speaker = (label: string, x = 1, y = 1): PlacedSpeaker => ({
   delayMs: 0,
   linkedMainId: null,
   muted: false,
+  mount: 'stand',
+  performerDistanceM: 1.5,
   x,
   y,
   z: 0,
@@ -51,10 +55,22 @@ describe('createSpeaker', () => {
       delayMs: 0,
       linkedMainId: null,
       muted: false,
+      mount: 'stand',
+      performerDistanceM: 1.5,
       x: 10,
       y: 15,
       z: DEFAULT_DELAY_HEIGHT_M,
     })
+  })
+
+  it('hangs a hung speaker just under the ceiling, whatever its role', () => {
+    const hung = createSpeaker([], 'delay', ex12, room, 'h', 'hung')
+    expect(hung).toMatchObject({ mount: 'hung', z: room.heightM - HUNG_BELOW_CEILING_M })
+  })
+
+  it('puts a foldback wedge on the floor, on a stand even if asked to hang it', () => {
+    const wedge = createSpeaker([], 'foldback', ex12, room, 'f', 'hung')
+    expect(wedge).toMatchObject({ role: 'foldback', mount: 'stand', z: DEFAULT_FOLDBACK_HEIGHT_M })
   })
 
   it('hangs main speakers higher than delay speakers, never above the ceiling', () => {

@@ -16,6 +16,8 @@ const speakerAt = (label: string, role: SpeakerRole, x: number, y: number): Plac
   delayMs: 0,
   linkedMainId: null,
   muted: false,
+  mount: 'stand',
+  performerDistanceM: 1.5,
   x,
   y,
   z: 0,
@@ -201,5 +203,27 @@ describe('seats on the worked sheet', () => {
     expect(seats.quietest?.label).toMatch(/^Row C/)
     expect(seats.loudest?.levels[0].steps[0]).toContain('distance = √(')
     expect(seats.loudest?.total?.answer).toMatch(/dB$/)
+  })
+})
+
+describe('foldback on the worked sheet', () => {
+  it('works out the performer level, and leaves foldback out of the audience workings', () => {
+    const input = {
+      listeners: [listener],
+      models,
+      temperatureC: 20,
+      offsetMs: 15,
+      targetDb: 95,
+      headroomDb: 6,
+    }
+    const main = speakerAt('S1', 'main', 10, 12)
+    const wedge = { ...speakerAt('S2', 'foldback', 10, 3), performerDistanceM: 8 }
+    const withWedge = buildWorkedSheet({ ...input, speakers: [main, wedge] })
+    const mainOnly = buildWorkedSheet({ ...input, speakers: [main] })
+    expect(withWedge.listeners).toEqual(mainOnly.listeners)
+    expect(withWedge.power).toEqual(mainOnly.power)
+    expect(withWedge.foldback).toHaveLength(1)
+    // 8 m, 100 W, 97 dB: the same numbers as exercise 1.
+    expect(withWedge.foldback[0].answer).toBe(`${expected('exercise-1', 'splDb').toFixed(1)} dB`)
   })
 })

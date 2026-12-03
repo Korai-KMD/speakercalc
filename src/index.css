@@ -13,6 +13,7 @@
   --accent: #d92d2a;
   --main: #d92d2a;
   --delay: #1f2328;
+  --foldback: #7c3aed;
   --floor: #ffffff;
   --grid: #e5e7eb;
   --wall: #111827;
@@ -37,6 +38,7 @@
     --toolbar: #0b0c0f;
     --main: #f05252;
     --delay: #d1d5db;
+    --foldback: #a78bfa;
     --floor: #15171c;
     --grid: #2a2e36;
     --wall: #e5e7eb;
@@ -296,6 +298,17 @@ select:focus-visible {
 .speaker-main .speaker-symbol,
 .legend-main {
   fill: var(--main);
+}
+
+.speaker-foldback .speaker-symbol,
+.legend-foldback {
+  fill: var(--foldback);
+}
+
+.hung-ring,
+.legend-hung {
+  fill: none;
+  stroke: var(--text);
 }
 
 .speaker-delay .speaker-symbol,
@@ -602,6 +615,7 @@ select:focus-visible {
     --border: #999999;
     --main: #c62828;
     --delay: #000000;
+    --foldback: #5b21b6;
     --listener: #008a17;
     --floor: #ffffff;
     --grid: #dddddd;
@@ -1084,4 +1098,38 @@ select:focus-visible {
 
 .zoom-hint {
   margin: 0.25rem 0 0;
+}
+
+/* The Add speaker menu */
+.add-menu {
+  position: relative;
+}
+
+.add-menu summary {
+  list-style: none;
+}
+
+.add-menu summary::-webkit-details-marker {
+  display: none;
+}
+
+.add-menu-list {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 0.25rem);
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 17rem;
+  padding: 0.4rem;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.2);
+}
+
+.add-menu-list .button {
+  justify-content: space-between;
+  font-weight: 600;
 }

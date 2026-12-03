@@ -10,7 +10,8 @@ import { levelsAtListener, type Listener } from './listeners'
 import type { SpeakerModel } from './library'
 import { powerNeeds } from './power'
 import { quietestAndLoudest, seatAsListener, seatLevels, type SeatBlock } from './seats'
-import { audibleSpeakers, type PlacedSpeaker } from './speakers'
+import { foldbackLevels } from './foldback'
+import { audienceSpeakers, type PlacedSpeaker } from './speakers'
 
 /** One answer with its working. */
 export interface Working {
@@ -50,6 +51,8 @@ export interface WorkedSheet {
   speed: Working
   listeners: ListenerSheet[]
   seats: SeatBlockSheet[]
+  /** What the performer at each foldback wedge hears. */
+  foldback: Working[]
   /** Amplifier power for each speaker that covers at least one listener. */
   power: Working[]
 }
@@ -123,8 +126,9 @@ function levelWorkings(
 
 export function buildWorkedSheet(input: SheetInput): WorkedSheet {
   const { listeners, models, temperatureC, offsetMs, targetDb, headroomDb } = input
-  // Muted speakers are switched off, so the workings leave them out.
-  const speakers = audibleSpeakers(input.speakers)
+  // Muted speakers are switched off and foldback faces the performers, so the
+  // audience workings leave them out. Foldback gets its own section below.
+  const speakers = audienceSpeakers(input.speakers)
 
   const speedMps = speedOfSound(temperatureC)
   const speed: Working = {
@@ -170,9 +174,30 @@ export function buildWorkedSheet(input: SheetInput): WorkedSheet {
       }
     })
 
+  const foldback: Working[] = foldbackLevels(input.speakers, models).map((f) => {
+    const title = `${f.speaker.label} foldback → performer`
+    const formula = 'SPL = sensitivity + 10 × log10(power) − 20 × log10(distance)'
+    const distance = `distance = ${m(f.distanceM)} m (performer to wedge)`
+    if (f.splDb === null || !f.model) {
+      return { title, formula, steps: [distance], answer: '—', warning: f.problem }
+    }
+    const sens = f.model.sensitivityDb
+    return {
+      title,
+      formula,
+      steps: [
+        distance,
+        `SPL = ${plain(sens)} + 10 × log10(${plain(f.speaker.powerW)}) − 20 × log10(${m(f.distanceM)})`,
+        `    = ${plain(sens)} + ${db2(powerGainDb(f.speaker.powerW))} − ${db2(distanceLossDb(f.distanceM))} = ${db2(f.splDb)} dB`,
+      ],
+      answer: db1(f.splDb),
+    }
+  })
+
   return {
     speed,
     power,
+    foldback,
     seats: (input.seatBlocks ?? []).map((block): SeatBlockSheet => {
       const levelsInBlock = seatLevels(block, speakers, models)
       const ends = quietestAndLoudest(levelsInBlock)

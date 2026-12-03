@@ -3,6 +3,7 @@ import {
   Box,
   Headphones,
   Layers,
+  ChevronDown,
   Plus,
   Printer,
   RectangleHorizontal,
@@ -16,7 +17,7 @@ import {
   X,
   Waves,
 } from 'lucide-react'
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import exampleLibrary from '../data/speakers.example.json'
 import { DEFAULT_OFFSET_MS, speedOfSound } from './acoustics/acoustics'
 import { clampToRoom, type Point, type Room } from './acoustics/geometry'
@@ -36,6 +37,7 @@ import { WavesPanel } from './components/WavesPanel'
 import { WorkedSheet } from './components/WorkedSheet'
 import { alignInLineAndTime, setAllDelays } from './model/align'
 import { delaysAtListener } from './model/delays'
+import { performerLevel } from './model/foldback'
 import { linkInfo, nearestMainTo, syncLinkedDelays } from './model/links'
 import { record, redo, startHistory, undo } from './model/history'
 import { buildLevelMap, LEVEL_BANDS } from './model/levelMap'
@@ -62,11 +64,12 @@ import {
 } from './model/seats'
 import { DEFAULT_HEADROOM_DB, DEFAULT_TARGET_DB, powerNeeds } from './model/power'
 import {
-  audibleSpeakers,
+  audienceSpeakers,
   changeModel,
   createSpeaker,
   keepInsideRoom,
   type PlacedSpeaker,
+  type SpeakerMount,
   type SpeakerRole,
 } from './model/speakers'
 import { arrivals, emitTimes } from './model/waves'
@@ -179,36 +182,37 @@ function App() {
   const selectedSeats =
     selection?.kind === 'seats' ? (seats.find((b) => b.id === selection.id) ?? null) : null
   const activeListener = listeners.find((l) => l.id === activeListenerId) ?? null
-  // Muted speakers are switched off: every calculation below uses only the audible ones.
-  const audible = useMemo(() => audibleSpeakers(speakers), [speakers])
-  const levels = activeListener ? levelsAtListener(activeListener, audible, models) : null
+  // What the audience hears: every audience calculation below leaves out muted speakers
+  // (switched off) and foldback wedges (they face the performers).
+  const audience = useMemo(() => audienceSpeakers(speakers), [speakers])
+  const levels = activeListener ? levelsAtListener(activeListener, audience, models) : null
   // What every person hears, and the level at every seat, for the labels and chair colours.
   const personLevels = useMemo(
-    () => new Map(listeners.map((l) => [l.id, levelsAtListener(l, audible, models).totalDb])),
-    [listeners, audible, models],
+    () => new Map(listeners.map((l) => [l.id, levelsAtListener(l, audience, models).totalDb])),
+    [listeners, audience, models],
   )
   const seatLevelsByBlock = useMemo(
-    () => new Map<string, SeatLevel[]>(seats.map((b) => [b.id, seatLevels(b, audible, models)])),
-    [seats, audible, models],
+    () => new Map<string, SeatLevel[]>(seats.map((b) => [b.id, seatLevels(b, audience, models)])),
+    [seats, audience, models],
   )
   const delays = activeListener
-    ? delaysAtListener(activeListener, audible, temperatureC, offsetMs)
+    ? delaysAtListener(activeListener, audience, temperatureC, offsetMs)
     : null
   const levelMap = useMemo(
-    () => (showLevelMap ? buildLevelMap(room, audible, models, mapEarHeightM) : null),
-    [showLevelMap, room, audible, models, mapEarHeightM],
+    () => (showLevelMap ? buildLevelMap(room, audience, models, mapEarHeightM) : null),
+    [showLevelMap, room, audience, models, mapEarHeightM],
   )
   const speedMps = speedOfSound(temperatureC)
-  const emit = emitTimes(audible, wavesUseDelays)
+  const emit = emitTimes(audience, wavesUseDelays)
   const listenerArrivals = activeListener
-    ? arrivals(activeListener, audible, models, emit, speedMps)
+    ? arrivals(activeListener, audience, models, emit, speedMps)
     : []
-  const powerRows = powerNeeds(audible, listeners, models, targetDb, headroomDb)
+  const powerRows = powerNeeds(audience, listeners, models, targetDb, headroomDb)
   // The same sound-wave settings drive the flat rings and the 3D bubbles.
   const waves: WavesProps | null = showWaves
     ? {
         room,
-        speakers: audible,
+        speakers: audience,
         listeners,
         models,
         emit,
@@ -258,11 +262,14 @@ function App() {
     })
   }
 
-  function addSpeaker(role: SpeakerRole) {
+  const addMenu = useRef<HTMLDetailsElement>(null)
+
+  function addSpeaker(role: SpeakerRole, mount: SpeakerMount = 'stand') {
     const model = models.find((m) => m.id === chosenModelId) ?? models[0]
-    const speaker = createSpeaker(speakers, role, model, room, crypto.randomUUID())
+    const speaker = createSpeaker(speakers, role, model, room, crypto.randomUUID(), mount)
     setSpeakers(null, (list) => [...list, speaker])
     select({ kind: 'speaker', id: speaker.id })
+    if (addMenu.current) addMenu.current.open = false
   }
 
   function addListener() {
@@ -378,7 +385,7 @@ function App() {
   /** Link a delay speaker to the nearest main speaker, which sets its delay and keeps it in time. */
   function autoAlign(id: string) {
     const speaker = speakers.find((s) => s.id === id)
-    const main = speaker && nearestMainTo(speaker, audible)
+    const main = speaker && nearestMainTo(speaker, audience)
     if (!speaker || speaker.role !== 'delay' || !main) return
     updateSpeaker(id, { linkedMainId: main.id }, `link:${id}`)
     select({ kind: 'speaker', id })
@@ -507,12 +514,29 @@ function App() {
             >
               <Redo2 size={16} aria-hidden="true" /> Redo
             </button>
-            <button type="button" className="button primary" onClick={() => addSpeaker('main')}>
-              <Plus size={16} aria-hidden="true" /> Add main speaker
-            </button>
-            <button type="button" className="button" onClick={() => addSpeaker('delay')}>
-              <Plus size={16} aria-hidden="true" /> Add delay speaker
-            </button>
+            <details className="add-menu" ref={addMenu}>
+              <summary className="button primary">
+                <Plus size={16} aria-hidden="true" /> Add speaker
+                <ChevronDown size={14} aria-hidden="true" />
+              </summary>
+              <div className="add-menu-list">
+                <button type="button" className="button" onClick={() => addSpeaker('main')}>
+                  Main speaker <span className="library-detail">on a stand</span>
+                </button>
+                <button type="button" className="button" onClick={() => addSpeaker('main', 'hung')}>
+                  Main speaker <span className="library-detail">hung from the ceiling</span>
+                </button>
+                <button type="button" className="button" onClick={() => addSpeaker('delay')}>
+                  Delay speaker <span className="library-detail">on a stand</span>
+                </button>
+                <button type="button" className="button" onClick={() => addSpeaker('delay', 'hung')}>
+                  Delay speaker <span className="library-detail">hung from the ceiling</span>
+                </button>
+                <button type="button" className="button" onClick={() => addSpeaker('foldback')}>
+                  Foldback monitor <span className="library-detail">wedge facing the performers</span>
+                </button>
+              </div>
+            </details>
             <button type="button" className="button" onClick={addListener}>
               <UserPlus size={16} aria-hidden="true" /> Add person
             </button>
@@ -655,7 +679,7 @@ function App() {
                     ? linkInfo(selectedSpeaker, speakers, temperatureC, offsetMs)
                     : null
                 }
-                autoAlignTo={selectedSpeaker ? nearestMainTo(selectedSpeaker, audible) : null}
+                autoAlignTo={selectedSpeaker ? nearestMainTo(selectedSpeaker, audience) : null}
                 speedMps={speedMps}
                 offsetMs={offsetMs}
                 onLink={(mainId) =>
@@ -664,6 +688,9 @@ function App() {
                 }
                 onAutoAlign={() => selectedSpeaker && autoAlign(selectedSpeaker.id)}
                 onToggleMute={() => selectedSpeaker && toggleMute(selectedSpeaker.id)}
+                performer={
+                  selectedSpeaker?.role === 'foldback' ? performerLevel(selectedSpeaker, models) : null
+                }
               />
             )}
           </aside>
@@ -752,7 +779,7 @@ function App() {
               )}
 
               {speakers.length === 0 && (
-                <p className="hint">The room is empty. Use “Add main speaker” to place your first one.</p>
+                <p className="hint">The room is empty. Use “Add speaker” to place your first one.</p>
               )}
 
               <ul className="legend">
@@ -774,6 +801,19 @@ function App() {
                     />
                   </svg>
                   Delay speaker (dark diamond)
+                </li>
+                <li>
+                  <svg viewBox="-1 -1 2 2" aria-hidden="true">
+                    <polygon className="legend-foldback" points="-0.75,-0.45 0.75,-0.45 0,0.6" />
+                  </svg>
+                  Foldback monitor (purple wedge; not counted for the audience)
+                </li>
+                <li>
+                  <svg viewBox="-1 -1 2 2" aria-hidden="true">
+                    <rect className="legend-main" x={-0.45} y={-0.45} width={0.9} height={0.9} />
+                    <circle className="legend-hung" r={0.85} strokeWidth={0.12} strokeDasharray="0.25 0.18" />
+                  </svg>
+                  Hung from the ceiling (dashed ring)
                 </li>
                 <li>
                   <svg viewBox="-1 -1 2 2" aria-hidden="true">

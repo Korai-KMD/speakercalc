@@ -2,8 +2,14 @@ import { Link2, MousePointerClick, Trash2, Volume2, VolumeX, Wand2 } from 'lucid
 import { useId } from 'react'
 import type { Room } from '../acoustics/geometry'
 import type { SpeakerModel } from '../model/library'
+import type { PerformerLevel } from '../model/foldback'
 import type { LinkInfo } from '../model/links'
-import type { PlacedSpeaker, SpeakerRole } from '../model/speakers'
+import {
+  startingHeight,
+  type PlacedSpeaker,
+  type SpeakerMount,
+  type SpeakerRole,
+} from '../model/speakers'
 import { NumberField } from './NumberField'
 
 interface Props {
@@ -25,6 +31,8 @@ interface Props {
   onAutoAlign: () => void
   /** Switch the speaker off or back on. */
   onToggleMute: () => void
+  /** Foldback only: what the performer hears from this wedge. */
+  performer: PerformerLevel | null
 }
 
 /** Settings for the selected speaker. */
@@ -43,6 +51,7 @@ export function SpeakerPanel({
   onLink,
   onAutoAlign,
   onToggleMute,
+  performer,
 }: Props) {
   const linkId = useId()
   if (!speaker) {
@@ -117,9 +126,61 @@ export function SpeakerPanel({
           >
             <option value="main">Main</option>
             <option value="delay">Delay</option>
+            <option value="foldback">Foldback monitor</option>
           </select>
         </div>
       </div>
+      {speaker.role !== 'foldback' && (
+        <div className="field">
+          <label htmlFor="speaker-mount">Mounting</label>
+          <select
+            id="speaker-mount"
+            value={speaker.mount}
+            onChange={(e) => {
+              // Moving it to the new mounting's usual height (you can still type any height).
+              const mount = e.target.value as SpeakerMount
+              onChange({ mount, z: startingHeight(speaker.role, mount, room) })
+            }}
+          >
+            <option value="stand">On a stand</option>
+            <option value="hung">Hung from the ceiling</option>
+          </select>
+        </div>
+      )}
+      {speaker.role === 'foldback' && (
+        <div className="delay-settings">
+          <NumberField
+            label="Performer distance (m)"
+            value={speaker.performerDistanceM}
+            min={0.3}
+            max={10}
+            step={0.1}
+            onChange={(performerDistanceM) => onChange({ performerDistanceM })}
+          />
+          {performer && (
+            <div className="linked-delay">
+              <p>
+                Performer at {performer.distanceM.toFixed(2)} m hears{' '}
+                <strong>
+                  {performer.splDb === null ? '—' : `${performer.splDb.toFixed(1)} dB`}
+                </strong>
+              </p>
+              {performer.splDb !== null && performer.model ? (
+                <p className="working">
+                  {performer.model.sensitivityDb} + 10 × log10({speaker.powerW}) − 20 × log10(
+                  {performer.distanceM.toFixed(2)})
+                </p>
+              ) : (
+                performer.problem && <p className="result-problem">{performer.problem}</p>
+              )}
+            </div>
+          )}
+          <p className="hint">
+            Foldback faces the performers, so it is not counted in the audience levels, level map,
+            seats, power check, delays or waves.
+          </p>
+        </div>
+      )}
       {model && <p className="hint">This model is rated to {model.powerContinuousW} W.</p>}
       {speaker.role === 'delay' && (
         <div className="delay-settings">

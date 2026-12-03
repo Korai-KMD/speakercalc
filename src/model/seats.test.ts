@@ -39,6 +39,8 @@ const speaker: PlacedSpeaker = {
   delayMs: 0,
   linkedMainId: null,
   muted: false,
+  mount: 'stand',
+  performerDistanceM: 1.5,
   x: 10,
   y: 0,
   z: 4,

@@ -18,6 +18,8 @@ const speakerAt = (label: string, role: SpeakerRole, x: number, y: number): Plac
   delayMs: 0,
   linkedMainId: null,
   muted: false,
+  mount: 'stand',
+  performerDistanceM: 1.5,
   x,
   y,
   z: 0,

@@ -4,7 +4,7 @@ import { levelsAtListener, type Listener } from '../model/listeners'
 import type { RoomObject } from '../model/objects'
 import { SEAT_EAR_HEIGHT_M, seatLevels, type SeatBlock } from '../model/seats'
 import { buildWorkedSheet, type SeatWorking, type Working } from '../model/sheet'
-import { audibleSpeakers, type PlacedSpeaker } from '../model/speakers'
+import { audienceSpeakers, type PlacedSpeaker } from '../model/speakers'
 import { RoomView } from './RoomView'
 
 interface Props {
@@ -78,8 +78,8 @@ export function WorkedSheet({
     headroomDb,
     seatBlocks,
   })
-  // For the room picture: the level at each person and seat (muted speakers left out).
-  const audible = audibleSpeakers(speakers)
+  // For the room picture: the level at each person and seat (muted and foldback left out).
+  const audible = audienceSpeakers(speakers)
   const personLevels = new Map(listeners.map((l) => [l.id, levelsAtListener(l, audible, models).totalDb]))
   const levelsBySeatBlock = new Map(seatBlocks.map((b) => [b.id, seatLevels(b, audible, models)]))
   const today = new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' })
@@ -145,7 +145,9 @@ export function WorkedSheet({
                   <tr key={s.id}>
                     <td>{s.label}</td>
                     <td>
-                      {s.role === 'main' ? 'Main' : 'Delay'}
+                      {{ main: 'Main', delay: 'Delay', foldback: 'Foldback' }[s.role]}
+                      {s.mount === 'hung' && s.role !== 'foldback' ? ', hung' : ''}
+                      {s.role === 'foldback' ? ' (performers only, not counted)' : ''}
                       {s.muted ? ' (muted, not counted)' : ''}
                     </td>
                     <td>{model ? `${model.manufacturer} ${model.model}` : 'Unknown'}</td>
@@ -286,6 +288,19 @@ export function WorkedSheet({
         </section>
       ))}
 
+      {sheet.foldback.length > 0 && (
+        <section>
+          <h2>Foldback</h2>
+          <p className="sheet-small">
+            What the performer in front of each foldback wedge hears, at the distance set for that
+            wedge. Not counted in any audience level.
+          </p>
+          {sheet.foldback.map((w) => (
+            <WorkingBlock key={w.title} w={w} />
+          ))}
+        </section>
+      )}
+
       <section>
         <h2>Amplifier power</h2>
         <p className="sheet-small">
@@ -309,6 +324,11 @@ export function WorkedSheet({
           </li>
           <li>
             Speakers radiate equally in all directions. Coverage angles are not used.
+          </li>
+          <li>
+            Foldback monitors face the performers, so they are left out of every audience level,
+            the seats, the power check and the delays. Only the level at the performer is worked
+            out (below the audience workings).
           </li>
           <li>
             The room is a box with a flat floor. Heights (z) are measured from the floor, and

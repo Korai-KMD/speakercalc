@@ -44,6 +44,9 @@ interface Props {
   zoomable?: boolean
 }
 
+/** What each speaker role is called on screen. */
+const ROLE_NAMES = { main: 'main', delay: 'delay', foldback: 'foldback monitor' } as const
+
 /** One click of the zoom buttons. */
 const ZOOM_STEP = 1.5
 /** A press that moves less than this (pixels) is a click on the floor, not a pan. */
@@ -391,7 +394,7 @@ export function RoomView({
         {activeListener && (
           <g className="sight-lines">
             {speakers.map((s) => {
-              if (s.muted) return null
+              if (s.muted || s.role === 'foldback') return null
               const dM = distance3d(activeListener, s)
               const midX = (s.x + activeListener.x) / 2
               const midY = toSvgY((s.y + activeListener.y) / 2)
@@ -448,7 +451,7 @@ export function RoomView({
                 s.role === 'delay' && onAutoAlign ? () => onAutoAlign(s.id) : undefined
               }
             >
-              <title>{`${s.label} (${s.role}${s.muted ? ', muted' : ''}), ${s.x.toFixed(2)} m across, ${s.y.toFixed(2)} m along, ${s.z.toFixed(2)} m up`}</title>
+              <title>{`${s.label} (${ROLE_NAMES[s.role]}${s.mount === 'hung' && s.role !== 'foldback' ? ', hung' : ''}${s.muted ? ', muted' : ''}), ${s.x.toFixed(2)} m across, ${s.y.toFixed(2)} m along, ${s.z.toFixed(2)} m up`}</title>
               {selected && (
                 <rect
                   className="item-selection"
@@ -460,15 +463,32 @@ export function RoomView({
                   strokeDasharray={`${unit * 0.3} ${unit * 0.2}`}
                 />
               )}
-              {/* Main = square, delay = diamond: tell apart in black and white too. */}
-              <rect
-                className="speaker-symbol"
-                x={-size / 2}
-                y={-size / 2}
-                width={size}
-                height={size}
-                transform={s.role === 'delay' ? 'rotate(45)' : undefined}
-              />
+              {/* Main = square, delay = diamond, foldback = wedge pointing back at the stage:
+                  tell apart in black and white too. */}
+              {s.role === 'foldback' ? (
+                <polygon
+                  className="speaker-symbol"
+                  points={`${-size * 0.65},${-size * 0.4} ${size * 0.65},${-size * 0.4} 0,${size * 0.5}`}
+                />
+              ) : (
+                <rect
+                  className="speaker-symbol"
+                  x={-size / 2}
+                  y={-size / 2}
+                  width={size}
+                  height={size}
+                  transform={s.role === 'delay' ? 'rotate(45)' : undefined}
+                />
+              )}
+              {/* Hung from the ceiling: a dashed ring around it (the rigging, seen from above). */}
+              {s.mount === 'hung' && s.role !== 'foldback' && (
+                <circle
+                  className="hung-ring"
+                  r={size * 0.95}
+                  strokeWidth={unit * 0.08}
+                  strokeDasharray={`${unit * 0.2} ${unit * 0.15}`}
+                />
+              )}
               {/* Muted: a cross over the symbol, so it shows in black and white too. */}
               {s.muted && (
                 <g className="muted-cross" strokeWidth={unit * 0.15}>
@@ -479,7 +499,7 @@ export function RoomView({
               {/* Bigger invisible target so speakers are easy to grab. */}
               <circle className="hit-area" r={size * 1.2} />
               <text className="item-label" y={-size * 1.6} fontSize={unit * 0.9}>
-                {s.label} · {s.z.toFixed(1)} m up
+                {s.label} · {s.z.toFixed(1)} m up{s.mount === 'hung' && s.role !== 'foldback' ? ' · hung' : ''}
               </text>
               <text className="item-detail" y={-size * 0.85} fontSize={unit * 0.6}>
                 {s.muted ? 'Muted' : `${model?.model ?? 'Unknown model'}, ${Math.round(s.powerW)} W`}

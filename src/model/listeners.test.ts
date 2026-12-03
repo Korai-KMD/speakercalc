@@ -23,6 +23,8 @@ const speakerAt = (label: string, x: number, y: number, powerW = 100): PlacedSpe
   delayMs: 0,
   linkedMainId: null,
   muted: false,
+  mount: 'stand',
+  performerDistanceM: 1.5,
   x,
   y,
   z: 0,
