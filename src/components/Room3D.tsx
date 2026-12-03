@@ -2,6 +2,7 @@ import { RotateCcw } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js'
 import type { Point3, Room } from '../acoustics/geometry'
 import { bandIndex } from '../model/levelMap'
@@ -131,11 +132,16 @@ interface Finish {
   muted: boolean
 }
 
-const CABINET = '#26282c'
+const CABINET = '#2e3035'
 const GRILLE = '#17181b'
-const CONE = '#3b3e44'
-const SURROUND = '#0e0f11'
+const CONE = '#5a5f68'
+const SURROUND = '#1a1b1e'
 const METAL = '#8a8f98'
+/** Shiny trim: driver rings, corners, handles, badge. */
+const TRIM = '#c4c9d1'
+/** Cable sockets on the back panel. */
+const SOCKET = '#2b3a55'
+const CABLE = '#111214'
 
 /** A material; muted speakers are see-through. */
 function paint(color: string, f: Finish, roughness = 0.8, metalness = 0): THREE.MeshStandardMaterial {
@@ -180,7 +186,10 @@ function drivers(w: number, h: number, f: Finish): THREE.Group {
   )
   cap.rotation.x = Math.PI / 2
   cap.position.z = -r * 0.3
-  woofer.add(cone, surround, cap)
+  // A shiny metal ring around the woofer, so it stands out from the dark front.
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 1.04, r * 0.05, 8, 40), paint(TRIM, f, 0.3, 0.9))
+  ring.position.z = r * 0.02
+  woofer.add(cone, surround, cap, ring)
   woofer.position.y = -h * 0.2
   // Horn: a square flare narrowing into the cabinet, with the tweeter at its throat.
   const mouth = Math.min(w * 0.36, h * 0.2)
@@ -193,7 +202,11 @@ function drivers(w: number, h: number, f: Finish): THREE.Group {
   horn.position.set(0, h * 0.27, -mouth * 0.4)
   const tweeter = new THREE.Mesh(new THREE.CircleGeometry(mouth * 0.22, 16), paint(METAL, f, 0.3, 0.8))
   tweeter.position.set(0, h * 0.27, -mouth * 0.79)
-  g.add(woofer, horn, tweeter)
+  // A metal rim around the horn's square mouth.
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(mouth, mouth * 0.06, 6, 4), paint(TRIM, f, 0.3, 0.9))
+  rim.rotation.z = Math.PI / 4
+  rim.position.set(0, h * 0.27, 0.002)
+  g.add(woofer, horn, tweeter, rim)
   return g
 }
 
@@ -213,13 +226,86 @@ function frontStrip(w: number, h: number, f: Finish): THREE.Group {
     bar.position.set(x, y, 0)
     g.add(bar)
   }
+  // A small blank silver badge on the bottom of the frame (no brand).
+  const badge = new THREE.Mesh(new THREE.BoxGeometry(w * 0.22, t * 0.8, t * 0.5), paint(TRIM, f, 0.3, 0.9))
+  badge.position.set(0, -h / 2 + t / 2, t * 0.2)
+  g.add(badge)
   return g
 }
 
-/** A box speaker W wide, H tall, D deep, centred on the origin, its front facing +z. */
-function cabinet(W: number, H: number, D: number, f: Finish): THREE.Group {
+/** Metal corner protectors on the given corners; each is a small cube of side c. */
+function corners(points: readonly THREE.Vector3[], c: number, f: Finish): THREE.Group {
   const g = new THREE.Group()
-  g.add(new THREE.Mesh(new THREE.BoxGeometry(W, H, D), paint(CABINET, f)))
+  const m = paint(TRIM, f, 0.4, 0.8)
+  for (const p of points) {
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(c, c, c), m)
+    cap.position.copy(p)
+    g.add(cap)
+  }
+  return g
+}
+
+/** A carry handle set into a side wall: a dark recess with a metal bar. x is the wall, facing ±x. */
+function sideHandle(x: number, y: number, length: number, s: number, f: Finish): THREE.Group {
+  const g = new THREE.Group()
+  const side = Math.sign(x)
+  const recess = new THREE.Mesh(new THREE.BoxGeometry(s * 0.01, s * 0.14, length), paint(GRILLE, f, 1))
+  recess.position.set(x + side * s * 0.005, y, 0)
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(s * 0.03, s * 0.035, length * 0.85), paint(TRIM, f, 0.4, 0.8))
+  bar.position.set(x + side * s * 0.02, y, 0)
+  g.add(recess, bar)
+  return g
+}
+
+/**
+ * A metal input plate with two round cable sockets, on a back wall at z
+ * (facing -z). Returns the plate and where the cable plugs in.
+ */
+function backPanel(z: number, y: number, W: number, H: number, s: number, f: Finish) {
+  const g = new THREE.Group()
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(W * 0.42, H * 0.3, s * 0.02), paint('#6d727a', f, 0.5, 0.6))
+  plate.position.set(0, y, z - s * 0.01)
+  g.add(plate)
+  for (const x of [-W * 0.09, W * 0.09]) {
+    const socket = new THREE.Mesh(new THREE.CylinderGeometry(s * 0.05, s * 0.05, s * 0.04, 16), paint(SOCKET, f, 0.6))
+    socket.rotation.x = Math.PI / 2
+    socket.position.set(x, y, z - s * 0.03)
+    g.add(socket)
+  }
+  return { group: g, plug: new THREE.Vector3(W * 0.09, y, z - s * 0.06) }
+}
+
+/** A speaker cable: a soft tube through the given points. */
+function cable(points: readonly THREE.Vector3[], k: number, f: Finish): THREE.Mesh {
+  const curve = new THREE.CatmullRomCurve3([...points])
+  const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 48, 0.009 * k, 6), paint(CABLE, f, 0.9))
+  tube.userData.cable = true // left out of the selection outline
+  return tube
+}
+
+/** The 8 corners of a W × H × D box centred on the origin, pulled in so a cube of side c sits on each. */
+function boxCorners(W: number, H: number, D: number, c: number): THREE.Vector3[] {
+  const e = c * 0.4 // how far the cube sticks out past the walls
+  const out: THREE.Vector3[] = []
+  for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) {
+    out.push(new THREE.Vector3(x * (W / 2 - c / 2 + e), y * (H / 2 - c / 2 + e), z * (D / 2 - c / 2 + e)))
+  }
+  return out
+}
+
+/**
+ * A box speaker W wide, H tall, D deep, centred on the origin, its front
+ * facing +z: rounded edges, metal corners, a handle in each side and an input
+ * panel on the back. Also returns where the cable plugs in (local).
+ */
+function cabinet(W: number, H: number, D: number, f: Finish): { group: THREE.Group; plug: THREE.Vector3 } {
+  const g = new THREE.Group()
+  const s = Math.min(W, H, D)
+  g.add(new THREE.Mesh(new RoundedBoxGeometry(W, H, D, 3, s * 0.06), paint(CABINET, f, 0.7)))
+  g.add(corners(boxCorners(W, H, D, s * 0.13), s * 0.13, f))
+  for (const x of [-W / 2, W / 2]) g.add(sideHandle(x, H * 0.22, D * 0.4, s, f))
+  const back = backPanel(-D / 2, -H * 0.15, W, H, s, f)
+  g.add(back.group)
   const grille = new THREE.Mesh(new THREE.PlaneGeometry(W * 0.94, H * 0.94), paint(GRILLE, f, 1))
   grille.position.z = D / 2 + 0.002
   const front = drivers(W, H, f)
@@ -227,17 +313,28 @@ function cabinet(W: number, H: number, D: number, f: Finish): THREE.Group {
   const strip = frontStrip(W, H, f)
   strip.position.z = D / 2 + 0.006
   g.add(grille, front, strip)
-  return g
+  return { group: g, plug: back.plug }
 }
 
 /**
  * A foldback wedge: low at the front, higher at the back, with the sloped
  * front (cone and horn) facing +z and up, at the performer. Sits on y = 0.
  */
-function wedge(W: number, H: number, D: number, f: Finish): THREE.Group {
+function wedge(W: number, H: number, D: number, f: Finish): { group: THREE.Group; plug: THREE.Vector3 } {
+  const outer = new THREE.Group()
+  const s = Math.min(W, H, D)
+  // Four small rubber feet; the cabinet sits on top of them.
+  const footH = s * 0.06
+  for (const x of [-W * 0.4, W * 0.4]) for (const z of [-D * 0.4, D * 0.4]) {
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(s * 0.07, s * 0.08, footH, 12), paint(SURROUND, f, 1))
+    foot.position.set(x, footH / 2, z)
+    outer.add(foot)
+  }
   const g = new THREE.Group()
+  g.position.y = footH
+  outer.add(g)
   const low = H * 0.2
-  const high = H
+  const high = H - footH
   // Side profile in (z, y), pulled out sideways into a solid.
   const profile = new THREE.Shape([
     new THREE.Vector2(-D / 2, 0),
@@ -263,7 +360,28 @@ function wedge(W: number, H: number, D: number, f: Finish): THREE.Group {
   front.rotation.x = -tilt // lie flat on the slope, facing +z and up
   front.translateZ(0.002)
   g.add(front)
-  return g
+  // Metal caps on the corners of the wedge's side profile.
+  const c = s * 0.13
+  const inX = W / 2 - c * 0.1
+  const tips: [number, number][] = [
+    [D / 2 - c * 0.1, c * 0.4], // front, bottom
+    [-D / 2 + c * 0.1, c * 0.4], // back, bottom
+    [D / 2 - c * 0.1, low - c * 0.4], // front, top
+    [-D / 2 + c * 0.1, high - c * 0.4], // back, top
+  ]
+  g.add(corners(tips.flatMap(([z, y]) => [new THREE.Vector3(-inX, y, z), new THREE.Vector3(inX, y, z)]), c, f))
+  // A carry handle along the top back edge.
+  const trim = paint(TRIM, f, 0.4, 0.8)
+  const zh = -D / 2 + s * 0.08
+  const lift = s * 0.12
+  for (const x of [-W * 0.2, W * 0.2]) {
+    g.add(rod(new THREE.Vector3(x, high - s * 0.05, zh), new THREE.Vector3(x, high + lift, zh), s * 0.02, trim))
+  }
+  g.add(rod(new THREE.Vector3(-W * 0.2, high + lift, zh), new THREE.Vector3(W * 0.2, high + lift, zh), s * 0.02, trim))
+  // Input panel on the back.
+  const back = backPanel(-D / 2, high * 0.45, W, high, s, f)
+  g.add(back.group)
+  return { group: outer, plug: back.plug.clone().add(new THREE.Vector3(0, footH, 0)) }
 }
 
 /** A tripod stand from the floor up to a speaker's bottom at the given point. */
@@ -273,6 +391,19 @@ function tripod(top: THREE.Vector3, k: number, f: Finish): THREE.Group {
   const hubHeight = Math.min(0.7 * k, top.y * 0.45)
   const hub = new THREE.Vector3(top.x, hubHeight, top.z)
   g.add(rod(new THREE.Vector3(top.x, hubHeight * 0.8, top.z), top, 0.025 * k, m))
+  // A collar where the legs meet, a clamp knob halfway up the pole and a cup the speaker sits in.
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.045 * k, 0.045 * k, 0.1 * k, 14), m)
+  collar.position.copy(hub)
+  const clampY = hubHeight * 0.8 + (top.y - hubHeight * 0.8) * 0.45
+  const clamp = new THREE.Mesh(new THREE.CylinderGeometry(0.038 * k, 0.038 * k, 0.07 * k, 14), m)
+  clamp.position.set(top.x, clampY, top.z)
+  const trim = paint(TRIM, f, 0.4, 0.8)
+  const knobEnd = new THREE.Vector3(top.x + 0.1 * k, clampY, top.z)
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.025 * k, 12, 8), trim)
+  knob.position.copy(knobEnd)
+  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.06 * k, 0.04 * k, 0.08 * k, 16), m)
+  cup.position.set(top.x, top.y - 0.04 * k, top.z)
+  g.add(collar, clamp, knob, cup, rod(new THREE.Vector3(top.x, clampY, top.z), knobEnd, 0.008 * k, trim))
   const spread = Math.max(0.35 * k, hubHeight * 0.8)
   for (let i = 0; i < 3; i++) {
     const a = (i / 3) * Math.PI * 2
@@ -629,28 +760,49 @@ export default function Room3D({
         const D = size * 1.1
         const w = wedge(W, H, D, finish)
         const base = Math.max(0, at.y - H / 2) // centred on its height, never below the floor
-        w.position.set(at.x, base, at.z)
-        body.add(w)
+        w.group.position.set(at.x, base, at.z)
+        body.add(w.group)
+        // Its cable drops off the back and trails away behind it.
+        const plug = w.plug.clone().add(w.group.position)
+        body.add(cable([plug, new THREE.Vector3(plug.x, base + 0.02 * k, plug.z - 0.12 * k),
+          new THREE.Vector3(plug.x + 0.2 * k, base + 0.01 * k, plug.z - 0.7 * k)], k, finish))
         topY = base + H
       } else {
         const W = size
         const H = size * 1.5
         const D = size * 0.9
         const box = cabinet(W, H, D, finish)
-        box.position.copy(at)
-        box.rotation.y = Math.PI // front (+z) turned to face the audience (towards the back wall)
-        body.add(box)
+        box.group.position.copy(at)
+        box.group.rotation.y = Math.PI // front (+z) turned to face the audience (towards the back wall)
+        body.add(box.group)
+        // Where the cable plugs into the back panel, turned the same way as the cabinet.
+        const plug = box.plug.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI).add(at)
+        const behind = plug.z - at.z // the back's side of the speaker
         if (sp.mount === 'hung') {
           const { group: bracket, top } = yoke(W, H, D, k, finish)
           bracket.position.copy(at)
           body.add(bracket)
           const ceiling = new THREE.Vector3(at.x, room.heightM, at.z)
           const hook = new THREE.Vector3(at.x, at.y + top, at.z)
-          if (ceiling.y > hook.y) body.add(rod(hook, ceiling, 0.012 * k, paint(METAL, finish, 0.4, 0.7)))
+          if (ceiling.y > hook.y) {
+            body.add(rod(hook, ceiling, 0.012 * k, paint(METAL, finish, 0.4, 0.7)))
+            // The cable loops up behind the speaker and runs along the rigging to the ceiling.
+            body.add(cable([plug, new THREE.Vector3(plug.x, at.y, at.z + behind * 1.4),
+              new THREE.Vector3(at.x + 0.05 * k, hook.y, at.z + behind * 0.3),
+              new THREE.Vector3(at.x + 0.05 * k, ceiling.y - 0.01, at.z)], k, finish))
+          }
           topY = at.y + top
         } else {
           const bottom = new THREE.Vector3(at.x, at.y - H / 2, at.z)
-          if (bottom.y > 0.05) body.add(tripod(bottom, k, finish))
+          if (bottom.y > 0.05) {
+            body.add(tripod(bottom, k, finish))
+            // The cable hangs down behind, runs down the pole and trails across the floor.
+            const pole = 0.04 * k
+            body.add(cable([plug, new THREE.Vector3(plug.x, bottom.y - 0.05 * k, at.z + behind * 0.6),
+              new THREE.Vector3(at.x + pole, bottom.y * 0.5, at.z + Math.sign(behind) * pole),
+              new THREE.Vector3(at.x + pole, 0.15 * k, at.z + Math.sign(behind) * pole),
+              new THREE.Vector3(at.x + 0.15 * k, 0.01, at.z + behind + Math.sign(behind) * 0.6 * k)], k, finish))
+          }
           topY = at.y + H / 2
         }
       }
@@ -663,7 +815,12 @@ export default function Room3D({
       })
       group.add(body)
       if (isSelected('speaker', sp.id)) {
-        const bounds = new THREE.Box3().setFromObject(body)
+        // Outline the speaker and its stand or bracket, not the cable trailing away.
+        const bounds = new THREE.Box3()
+        body.updateMatrixWorld(true)
+        body.traverse((part) => {
+          if (part instanceof THREE.Mesh && !part.userData.cable) bounds.expandByObject(part)
+        })
         const extent = bounds.getSize(new THREE.Vector3()).multiplyScalar(1.1)
         const ring = outline(new THREE.BoxGeometry(extent.x, extent.y, extent.z), colours.accent)
         bounds.getCenter(ring.position)
