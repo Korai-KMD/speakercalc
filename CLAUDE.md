@@ -67,6 +67,13 @@ can check every answer.
   1 m, 2 m over 30 m, 5 m over 60 m: `src/model/grid.ts`), and arrows move
   one grid step. A free chair within 0.4 m still wins for a dragged person.
   Heights don't change.
+- Save: Cmd/Ctrl+S saves the whole plan and its speaker models in this
+  browser (one save slot, `localStorage`); the app opens the last save on
+  start. A damaged save is checked in full and rejected (nothing loads
+  halfway), and the app starts with the starting plan and says why
+  (`model/savedPlan.ts`). Cmd/Ctrl+D deletes every speaker, person, object
+  and seat block (room and settings stay), as one undo step; the save is
+  only changed by Cmd/Ctrl+S.
 - Heights: z is metres above the floor (z = 0 is the floor), up to the
   room's ceiling height. The room drawing stays a top-down view.
 - Origin (0, 0) is the room's bottom-left corner seen from above. x runs right

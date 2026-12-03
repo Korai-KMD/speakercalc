@@ -46,6 +46,8 @@ import { record, redo, startHistory, undo } from './model/history'
 import { buildLevelMap, LEVEL_BANDS } from './model/levelMap'
 import { suggestionFromRoom } from './model/listeningTest'
 import { mergeLibrary, parseLibrary, parseLibraryText, type SpeakerModel } from './model/library'
+import { clearPlaced, placedCount, type Plan } from './model/plan'
+import { planFromText, planToText, SAVE_KEY } from './model/savedPlan'
 import {
   createListener,
   DEFAULT_EAR_HEIGHT_M,
@@ -102,23 +104,6 @@ function startingLibrary(): SpeakerModel[] {
 
 type ImportMessage = { kind: 'ok'; text: string } | { kind: 'error'; errors: string[] } | null
 
-/** Everything undo and redo cover: the room and what is in it. */
-interface Plan {
-  room: Room
-  temperatureC: number
-  offsetMs: number
-  /** Level to reach at every listener, in dB. */
-  targetDb: number
-  headroomDb: number
-  /** Height the level map is worked out at, in metres above the floor. */
-  mapEarHeightM: number
-  speakers: PlacedSpeaker[]
-  listeners: Listener[]
-  objects: RoomObject[]
-  /** Blocks of chairs. */
-  seats: SeatBlock[]
-}
-
 const START_PLAN: Plan = {
   room: { widthM: 20, lengthM: 30, heightM: 8 },
   temperatureC: 20,
@@ -138,6 +123,38 @@ function keepLinksInTime(p: Plan): Plan {
   return speakers === p.speakers ? p : { ...p, speakers }
 }
 
+/** "3 Dec, 2:15 pm" */
+const saveTimeText = (d: Date) =>
+  d.toLocaleString('en-AU', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+
+/**
+ * What the app opens with: the plan saved in this browser (Cmd/Ctrl+S), or the
+ * starting plan if there is none. A damaged save is ignored, with a message.
+ */
+function openSavedPlan(): { plan: Plan; models: SpeakerModel[]; notice: string | null } {
+  const fresh = { plan: START_PLAN, models: startingLibrary(), notice: null }
+  let saved: string | null = null
+  try {
+    saved = localStorage.getItem(SAVE_KEY)
+  } catch {
+    return fresh // the browser is blocking storage
+  }
+  if (!saved) return fresh
+  const result = planFromText(saved)
+  if (!result.ok) {
+    const more = result.problems.length > 1 ? ` and ${result.problems.length - 1} more problems` : ''
+    return {
+      ...fresh,
+      notice: `Your saved plan couldn't be opened (${result.problems[0]}${more}), so the app started with an empty room.`,
+    }
+  }
+  return {
+    plan: keepLinksInTime(result.plan),
+    models: mergeLibrary(fresh.models, result.models),
+    notice: `Opened your saved plan from ${saveTimeText(result.savedAt)}.`,
+  }
+}
+
 /** Arrow keys move the selected item this far; with Shift, NUDGE_BIG_M. */
 const NUDGE_M = 0.1
 const NUDGE_BIG_M = 1
@@ -151,7 +168,9 @@ function isTyping(e: KeyboardEvent): boolean {
 }
 
 function App() {
-  const [history, setHistory] = useState(() => startHistory(START_PLAN))
+  // Opened once: the plan saved in this browser, or the starting plan.
+  const [opened] = useState(openSavedPlan)
+  const [history, setHistory] = useState(() => startHistory(opened.plan))
   const plan = history.present
   const {
     room,
@@ -165,7 +184,7 @@ function App() {
     objects,
     seats,
   } = plan
-  const [models, setModels] = useState<SpeakerModel[]>(startingLibrary)
+  const [models, setModels] = useState<SpeakerModel[]>(opened.models)
   const [chosenModelId, setChosenModelId] = useState(() => models[0].id)
   const [importMessage, setImportMessage] = useState<ImportMessage>(null)
   const [selection, setSelection] = useState<Selection | null>(null)
@@ -180,7 +199,7 @@ function App() {
   // L turns grid lock on or off: dragged and nudged items land on grid points.
   const [gridLock, setGridLock] = useState(false)
   // A short message after "Sit everyone down" or "Fill seats with people".
-  const [notice, setNotice] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(opened.notice)
   // What Cmd/Ctrl+C copied, for Cmd/Ctrl+V to paste (kept inside the app only).
   const [clipboard, setClipboard] = useState<Copied | null>(null)
   // The last item clicked (or added); Cmd/Ctrl+C copies it even after clicking the empty floor.
@@ -322,6 +341,28 @@ function App() {
     const obj = createObject(objects, room, crypto.randomUUID())
     setObjects(null, (list) => [...list, obj])
     select({ kind: 'object', id: obj.id })
+  }
+
+  /** Cmd/Ctrl+S: save the whole plan (and its speaker models) in this browser. */
+  function savePlan() {
+    const now = new Date()
+    try {
+      localStorage.setItem(SAVE_KEY, planToText(plan, models, now))
+      setNotice(`Saved at ${saveTimeText(now)}. It opens again next time you open the app.`)
+    } catch {
+      setNotice("Couldn't save: this browser is blocking storage for this page.")
+    }
+  }
+
+  /** Cmd/Ctrl+D: delete every speaker, person, object and seat block. One undo step. */
+  function deleteEverything() {
+    if (placedCount(plan) === 0) {
+      setNotice('There is nothing placed in the room to delete.')
+      return
+    }
+    change(null, clearPlaced)
+    setSelection(null)
+    setNotice('Deleted everything you placed. Press Cmd/Ctrl+Z to bring it back.')
   }
 
   /** Cmd/Ctrl+C: remember the last item clicked. Returns false if there is none (or it was deleted). */
@@ -556,6 +597,16 @@ function App() {
       if (mod && key === 'y') {
         e.preventDefault()
         setHistory(redo)
+        return
+      }
+      if (mod && key === 's') {
+        e.preventDefault()
+        savePlan()
+        return
+      }
+      if (mod && key === 'd') {
+        e.preventDefault() // instead of the browser's "bookmark this page"
+        deleteEverything()
         return
       }
       // Copy and paste room items. If text on the page is highlighted, the browser copies that instead.
