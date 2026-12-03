@@ -27,10 +27,17 @@ export const OBJECT_SUGGESTIONS = ['Stage', 'Bar', 'Mixing desk', 'Seating', 'Da
 
 export const MIN_OBJECT_M = 0.5
 
-/** "Stage" for the first stage, then "Object 2", "Object 3", ... */
+/**
+ * "Stage" for the first stage, then "Object 2", "Object 3", ... Always past the
+ * highest "Object N" in use, so two objects never get the same name.
+ */
 export function nextObjectLabel(objects: readonly RoomObject[]): string {
   if (!objects.some((o) => o.label === 'Stage')) return 'Stage'
-  return `Object ${objects.length + 1}`
+  const highest = objects.reduce((max, o) => {
+    const n = /^Object (\d+)$/.exec(o.label)
+    return n ? Math.max(max, Number(n[1])) : max
+  }, 0)
+  return `Object ${Math.max(objects.length, highest) + 1}`
 }
 
 /**

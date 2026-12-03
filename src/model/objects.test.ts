@@ -23,6 +23,12 @@ describe('nextObjectLabel', () => {
     expect(nextObjectLabel([])).toBe('Stage')
     expect(nextObjectLabel([{ ...obj(5, 5), label: 'Stage' }])).toBe('Object 2')
   })
+
+  it('never repeats a name still in use after a delete', () => {
+    // Stage, Object 2, Object 3, then Object 2 was deleted.
+    const left = [{ ...obj(5, 5), label: 'Stage' }, { ...obj(9, 9), label: 'Object 3' }]
+    expect(nextObjectLabel(left)).toBe('Object 4')
+  })
 })
 
 describe('createObject', () => {
