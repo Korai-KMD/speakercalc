@@ -54,7 +54,8 @@ can check every answer.
   in so that only the room is on screen (no space outside the walls); even
   then, ones that would overlap are hidden (selected person first, then the
   active one). The selected person's label and pointing at a person always
-  show the level. The printed sheet is never zoomed and shows the numbers.
+  show the level. Pressing Q hides or shows the numbers above people's
+  heads (flat and 3D views; the selected person's label stays). The printed sheet is never zoomed and shows the numbers.
 - Heights: z is metres above the floor (z = 0 is the floor), up to the
   room's ceiling height. The room drawing stays a top-down view.
 - Origin (0, 0) is the room's bottom-left corner seen from above. x runs right

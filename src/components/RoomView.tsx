@@ -42,6 +42,8 @@ interface Props {
   onMove: (kind: ItemKind, id: string, position: Point) => void
   /** Scroll to zoom and drag the floor to pan. Off for the printed sheet. */
   zoomable?: boolean
+  /** Hide the level numbers above people's heads (Q key); the selected person's label stays. */
+  hidePeopleNumbers?: boolean
 }
 
 /** What each speaker role is called on screen. */
@@ -88,6 +90,7 @@ export function RoomView({
   onSelect,
   onMove,
   zoomable = true,
+  hidePeopleNumbers = false,
 }: Props) {
   const svgRef = useRef<SVGSVGElement>(null)
   // What is being dragged, and where it was grabbed relative to its centre.
@@ -191,7 +194,8 @@ export function RoomView({
 
   // Level numbers above people show only once you've zoomed in so the screen is all room
   // (on the printed sheet they always show). The selected person's label always shows.
-  const numbersOn = !zoomable || onlyRoomVisible(shown, room)
+  // Pressing Q hides them all (on screen only).
+  const numbersOn = !hidePeopleNumbers && (!zoomable || onlyRoomVisible(shown, room))
   // Even then, only labels with space to spare are drawn, so they never pile up. The
   // selected person goes first, then the active one, then everyone else.
   const labelFont = unit * 0.75
@@ -605,6 +609,10 @@ export function RoomView({
         <p className="hint screen-only zoom-hint">
           Scroll to zoom, drag the floor to move around.
           {listeners.length > 0 &&
+            hidePeopleNumbers &&
+            ' The dB numbers above people are hidden: press Q to show them.'}
+          {listeners.length > 0 &&
+            !hidePeopleNumbers &&
             !numbersOn &&
             ' Zoom in until the walls are off the screen to see the dB numbers above people (or point at a person).'}
           {numbersOn &&

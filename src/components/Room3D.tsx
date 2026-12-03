@@ -36,6 +36,8 @@ interface Props {
   personLevels: ReadonlyMap<string, number | null>
   selection: Selection | null
   activeListenerId: string | null
+  /** Hide the level numbers above people's heads (Q key); the selected person's label stays. */
+  hidePeopleNumbers: boolean
   onSelect: (selection: Selection | null) => void
   /** Sound-wave settings when the Sound waves button is on, else null. */
   waves: WavesProps | null
@@ -555,6 +557,7 @@ export default function Room3D({
   personLevels,
   selection,
   activeListenerId,
+  hidePeopleNumbers,
   onSelect,
   waves,
 }: Props) {
@@ -894,16 +897,19 @@ export default function Room3D({
       }
       const level = personLevels.get(l.id) ?? null
       // Short label ("94"); the selected person gets their name, exact level and ear height.
-      group.add(
-        label(
-          isSelected('listener', l.id)
-            ? `${l.label} · ${levelText(level)} · ears ${l.z.toFixed(1)} m`
-            : shortLevelText(level),
-          v({ ...l, z: l.z + 0.45 * k }),
-          'label-3d',
-          level === null ? undefined : bandIndex(level),
-        ),
-      )
+      // Q hides the short labels; the selected person's stays.
+      if (isSelected('listener', l.id) || !hidePeopleNumbers) {
+        group.add(
+          label(
+            isSelected('listener', l.id)
+              ? `${l.label} · ${levelText(level)} · ears ${l.z.toFixed(1)} m`
+              : shortLevelText(level),
+            v({ ...l, z: l.z + 0.45 * k }),
+            'label-3d',
+            level === null ? undefined : bandIndex(level),
+          ),
+        )
+      }
       if (l.id === activeListenerId) {
         for (const sp of speakers) {
           if (!sp.muted) group.add(line([v(l), v(sp)], colours.text, 0.5, 0.25 * k))
@@ -916,7 +922,7 @@ export default function Room3D({
     s.render()
 
     return () => removeGroup(s.scene, group)
-  }, [room, speakers, listeners, objects, seatBlocks, seatLevels, personLevels, selection, activeListenerId, scheme])
+  }, [room, speakers, listeners, objects, seatBlocks, seatLevels, personLevels, selection, activeListenerId, hidePeopleNumbers, scheme])
 
   if (failed) {
     return (

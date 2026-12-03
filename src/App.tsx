@@ -167,6 +167,8 @@ function App() {
   const [showListeningTest, setShowListeningTest] = useState(false)
   const [showWaves, setShowWaves] = useState(false)
   const [show3d, setShow3d] = useState(false)
+  // Q hides or shows the level numbers above people's heads (screen only).
+  const [hidePeopleNumbers, setHidePeopleNumbers] = useState(false)
   // A short message after "Sit everyone down" or "Fill seats with people".
   const [notice, setNotice] = useState<string | null>(null)
   const [wavesPlaying, setWavesPlaying] = useState(false)
@@ -459,6 +461,11 @@ function App() {
       if (mod && key === 'y') {
         e.preventDefault()
         setHistory(redo)
+        return
+      }
+      if (key === 'q' && !mod) {
+        e.preventDefault()
+        setHidePeopleNumbers((hide) => !hide)
         return
       }
       if (!selection) return
@@ -759,6 +766,7 @@ function App() {
                     personLevels={personLevels}
                     selection={selection}
                     activeListenerId={activeListenerId}
+                    hidePeopleNumbers={hidePeopleNumbers}
                     onSelect={select}
                     waves={waves}
                   />
@@ -781,6 +789,7 @@ function App() {
                   selection={selection}
                   activeListenerId={activeListenerId}
                   levelMap={levelMap}
+                  hidePeopleNumbers={hidePeopleNumbers}
                   overlay={waves ? <WavesLayer {...waves} /> : null}
                   onAutoAlign={autoAlign}
                   onSelect={select}
