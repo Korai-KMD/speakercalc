@@ -5,7 +5,7 @@
  * already worked out (the same ones as everywhere else). Pure functions only.
  */
 import type { Listener } from './listeners'
-import { seatOf, type SeatBlock } from './seats'
+import { seatFinder, type SeatBlock } from './seats'
 
 export interface PersonInRow {
   listener: Listener
@@ -49,9 +49,10 @@ export function peopleByRow(
 ): RowGroup[] {
   const rows = new Map<string, { label: string; people: { person: PersonInRow; seat: number }[] }>()
   const standing: PersonInRow[] = []
+  const seatOf = seatFinder(blocks) // built once, then a quick look-up per person
   for (const listener of listeners) {
     const person = { listener, levelDb: levels.get(listener.id) ?? null }
-    const seat = seatOf(listener, blocks)
+    const seat = seatOf(listener)
     if (!seat) {
       standing.push(person)
       continue

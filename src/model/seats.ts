@@ -192,21 +192,39 @@ export function seatNear(
 /** A person this close to a seat's centre (in metres) is sitting in it. */
 const IN_SEAT_M = 0.01
 
-/** The seat a person is sitting in, or null if they are not in one. */
-export function seatOf(p: Point, blocks: readonly SeatBlock[]): Seat | null {
-  for (const block of blocks) {
-    for (const seat of seatsOf(block)) {
-      if (Math.hypot(p.x - seat.x, p.y - seat.y) <= IN_SEAT_M) return seat
-    }
+/**
+ * A quick way to find the seat a person is sitting in. Every seat is filed
+ * once on a fine grid, so each look-up checks only a few nearby seats, not
+ * every seat in the room (fast with thousands of people and chairs).
+ */
+export function seatFinder(blocks: readonly SeatBlock[]): (p: Point) => Seat | null {
+  const cell = (v: number) => Math.round(v / IN_SEAT_M)
+  const grid = new Map<string, Seat[]>()
+  for (const seat of blocks.flatMap(seatsOf)) {
+    const key = `${cell(seat.x)},${cell(seat.y)}`
+    grid.set(key, [...(grid.get(key) ?? []), seat])
   }
-  return null
+  return (p) => {
+    const cx = cell(p.x)
+    const cy = cell(p.y)
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        for (const seat of grid.get(`${cx + dx},${cy + dy}`) ?? []) {
+          if (Math.hypot(p.x - seat.x, p.y - seat.y) <= IN_SEAT_M) return seat
+        }
+      }
+    }
+    return null
+  }
 }
 
 /** The ids of seats someone is sitting in. */
 export function takenSeatIds(listeners: readonly Listener[], blocks: readonly SeatBlock[]): Set<string> {
+  const find = seatFinder(blocks)
   const taken = new Set<string>()
-  for (const seat of blocks.flatMap(seatsOf)) {
-    if (listeners.some((l) => Math.hypot(l.x - seat.x, l.y - seat.y) <= IN_SEAT_M)) taken.add(seat.id)
+  for (const l of listeners) {
+    const seat = find(l)
+    if (seat) taken.add(seat.id)
   }
   return taken
 }
@@ -224,10 +242,8 @@ export function sitEveryone(
 ): { listeners: Listener[]; unseated: number } {
   const taken = takenSeatIds(listeners, blocks)
   const free = blocks.flatMap(seatsOf).filter((s) => !taken.has(s.id))
-  const allSeats = blocks.flatMap(seatsOf)
-  const waiting = listeners.filter(
-    (l) => !allSeats.some((s) => Math.hypot(l.x - s.x, l.y - s.y) <= IN_SEAT_M),
-  )
+  const find = seatFinder(blocks)
+  const waiting = listeners.filter((l) => find(l) === null)
   const moved = new Map<string, Seat>()
   while (waiting.length > 0 && free.length > 0) {
     let best = { p: 0, s: 0, d: Infinity }
