@@ -585,12 +585,30 @@ function App() {
     })
   }
 
+  // Cmd/Ctrl+S asks for a save; it happens after the next update, so a value just typed in a
+  // box (committed when the box loses focus) is saved too.
+  const [saveRequest, setSaveRequest] = useState(0)
+  useEffect(() => {
+    if (saveRequest > 0) savePlan()
+    // Only when a save is asked for, not on every change to the plan.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [saveRequest])
+
   // Keyboard: undo/redo, Delete, and arrow keys to nudge. Text boxes keep their own keys.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (isTyping(e)) return
       const mod = e.ctrlKey || e.metaKey
       const key = e.key.toLowerCase()
+      // Save and delete-everything work even from a text box: leaving the box first keeps
+      // what was typed in it, and stops the browser's own Save page / Bookmark.
+      if (mod && (key === 's' || key === 'd')) {
+        e.preventDefault()
+        if (isTyping(e) && e.target instanceof HTMLElement) e.target.blur()
+        if (key === 's') setSaveRequest((n) => n + 1)
+        else deleteEverything()
+        return
+      }
+      if (isTyping(e)) return
       if (mod && key === 'z') {
         e.preventDefault()
         setHistory((h) => (e.shiftKey ? redo(h) : undo(h)))
@@ -599,16 +617,6 @@ function App() {
       if (mod && key === 'y') {
         e.preventDefault()
         setHistory(redo)
-        return
-      }
-      if (mod && key === 's') {
-        e.preventDefault()
-        savePlan()
-        return
-      }
-      if (mod && key === 'd') {
-        e.preventDefault() // instead of the browser's "bookmark this page"
-        deleteEverything()
         return
       }
       // Copy and paste room items. If text on the page is highlighted, the browser copies that instead.
