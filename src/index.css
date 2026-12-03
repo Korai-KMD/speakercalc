@@ -1132,4 +1132,9 @@ select:focus-visible {
 .add-menu-list .button {
   justify-content: space-between;
   font-weight: 600;
+  /* The menu box is light (dark in dark mode), so its items use the normal text colours,
+     not the toolbar's white-on-dark ones, or the names would be invisible. */
+  background: var(--panel);
+  color: var(--text);
+  border-color: var(--border);
 }
