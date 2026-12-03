@@ -62,6 +62,11 @@ can check every answer.
   any text box); Cmd/Ctrl+V adds a copy 0.5 m right and up (inside the walls),
   with the next free name ("Bar copy" for objects), and selects it. One undo
   step. Kept inside the app only. Helpers in `src/model/copy.ts`.
+- Grid lock: L turns it on or off. While on, dragging or nudging puts an
+  item's centre on the nearest floor grid point inside the walls (grid step
+  1 m, 2 m over 30 m, 5 m over 60 m: `src/model/grid.ts`), and arrows move
+  one grid step. A free chair within 0.4 m still wins for a dragged person.
+  Heights don't change.
 - Heights: z is metres above the floor (z = 0 is the floor), up to the
   room's ceiling height. The room drawing stays a top-down view.
 - Origin (0, 0) is the room's bottom-left corner seen from above. x runs right

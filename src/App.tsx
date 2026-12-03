@@ -49,6 +49,7 @@ import {
   levelsAtListener,
   type Listener,
 } from './model/listeners'
+import { gridStepM, snapToGrid } from './model/grid'
 import { copyListener, copyObject, copySeatBlock, copySpeaker, type Copied } from './model/copy'
 import { createObject, keepObjectInside, type RoomObject } from './model/objects'
 import {
@@ -170,6 +171,8 @@ function App() {
   const [show3d, setShow3d] = useState(false)
   // Q hides or shows the level numbers above people's heads (screen only).
   const [hidePeopleNumbers, setHidePeopleNumbers] = useState(false)
+  // L turns grid lock on or off: dragged and nudged items land on grid points.
+  const [gridLock, setGridLock] = useState(false)
   // A short message after "Sit everyone down" or "Fill seats with people".
   const [notice, setNotice] = useState<string | null>(null)
   // What Cmd/Ctrl+C copied, for Cmd/Ctrl+V to paste (kept inside the app only).
@@ -434,9 +437,10 @@ function App() {
 
   /** Dragging in the room. A person dropped on a chair sits in it (centred, seated ear height). */
   function drag(kind: ItemKind, id: string, position: Point) {
+    // A free chair nearby wins over the grid: the person sits in it.
     const seat = kind === 'listener' ? seatNear(position, seats) : null
     if (seat) updateListener(id, { x: seat.x, y: seat.y, z: SEAT_EAR_HEIGHT_M }, `move:${id}`)
-    else move(kind, id, position)
+    else move(kind, id, gridLock ? snapToGrid(position, gridStepM(room), room) : position)
   }
 
   /** Move the selected item with the arrow keys, keeping it inside the room. */
@@ -445,7 +449,8 @@ function App() {
     const list: readonly (Point & { id: string })[] = lists[item.kind]
     const current = list.find((i) => i.id === item.id)
     if (!current) return
-    const p = clampToRoom({ x: current.x + dx, y: current.y + dy }, room)
+    const moved = clampToRoom({ x: current.x + dx, y: current.y + dy }, room)
+    const p = gridLock ? snapToGrid(moved, gridStepM(room), room) : moved
     move(item.kind, item.id, p, `nudge:${item.id}`)
   }
 
@@ -548,6 +553,11 @@ function App() {
         paste()
         return
       }
+      if (key === 'l' && !mod) {
+        e.preventDefault()
+        setGridLock((on) => !on)
+        return
+      }
       if (key === 'q' && !mod) {
         e.preventDefault()
         setHidePeopleNumbers((hide) => !hide)
@@ -564,7 +574,8 @@ function App() {
         toggleMute(selection.id)
         return
       }
-      const step = e.shiftKey ? NUDGE_BIG_M : NUDGE_M
+      // With grid lock on, the arrows move one grid step at a time.
+      const step = gridLock ? gridStepM(room) : e.shiftKey ? NUDGE_BIG_M : NUDGE_M
       const arrows: Record<string, [number, number]> = {
         ArrowLeft: [-step, 0],
         ArrowRight: [step, 0],
@@ -875,6 +886,7 @@ function App() {
                   activeListenerId={activeListenerId}
                   levelMap={levelMap}
                   hidePeopleNumbers={hidePeopleNumbers}
+                  gridLocked={gridLock}
                   overlay={waves ? <WavesLayer {...waves} /> : null}
                   onAutoAlign={autoAlign}
                   onSelect={clickItem}

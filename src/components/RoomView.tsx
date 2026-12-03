@@ -8,6 +8,7 @@ import type { Listener } from '../model/listeners'
 import type { RoomObject } from '../model/objects'
 import { blockSize, type SeatBlock, type SeatLevel } from '../model/seats'
 import type { PlacedSpeaker } from '../model/speakers'
+import { gridStepM as gridStepFor } from '../model/grid'
 import { labelsThatFit, type LabelBox } from '../model/labels'
 import { fitView, onlyRoomVisible, panBy, viewBox, zoomAt, type Box, type View } from '../model/zoom'
 import { RoomScaleContext } from './roomScale'
@@ -44,6 +45,8 @@ interface Props {
   zoomable?: boolean
   /** Hide the level numbers above people's heads (Q key); the selected person's label stays. */
   hidePeopleNumbers?: boolean
+  /** Grid lock is on (L key): items land on grid points. Shown on the grid note. */
+  gridLocked?: boolean
 }
 
 /** What each speaker role is called on screen. */
@@ -91,6 +94,7 @@ export function RoomView({
   onMove,
   zoomable = true,
   hidePeopleNumbers = false,
+  gridLocked = false,
 }: Props) {
   const svgRef = useRef<SVGSVGElement>(null)
   // What is being dragged, and where it was grabbed relative to its centre.
@@ -109,7 +113,7 @@ export function RoomView({
   // while the room spreads out (which leaves room for more labels).
   const unit = baseUnit / zoom
   const panning = useRef<{ clientX: number; clientY: number; from: View; moved: boolean } | null>(null)
-  const gridStepM = Math.max(widthM, lengthM) > 60 ? 5 : Math.max(widthM, lengthM) > 30 ? 2 : 1
+  const gridStepM = gridStepFor(room)
   const toSvgY = (y: number) => lengthM - y
   const size = unit * 1.2
 
@@ -282,7 +286,7 @@ export function RoomView({
             })}
           </g>
         )}
-        <g className="room-grid" strokeWidth={unit * 0.04}>
+        <g className={`room-grid${gridLocked ? ' locked' : ''}`} strokeWidth={unit * 0.04}>
           {gridLines}
         </g>
         {/* Objects are drawn only: they do not block sound. */}
@@ -391,7 +395,7 @@ export function RoomView({
           fontSize={unit * 0.7}
           textAnchor="end"
         >
-          Grid: {gridStepM} m
+          Grid: {gridStepM} m{gridLocked && ' · locked (L)'}
         </text>
 
         {/* Lines from the active listener to every speaker that is on, with the distance through the air. */}

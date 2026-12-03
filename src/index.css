@@ -267,6 +267,12 @@ select:focus-visible {
   stroke: var(--grid);
 }
 
+/* Grid lock on (L key): stronger lines. */
+.room-grid.locked line {
+  stroke: var(--muted);
+  stroke-opacity: 0.6;
+}
+
 .room-wall {
   fill: none;
   stroke: var(--wall);
