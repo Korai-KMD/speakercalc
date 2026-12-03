@@ -1,11 +1,36 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useSyncExternalStore } from 'react'
 import type { Room } from '../acoustics/geometry'
 import { cycleLengthMs } from '../model/waves'
 
 /** Pause at the end of each run before starting again, in real ms. */
 const HOLD_REAL_MS = 800
 
+/**
+ * The one sound-wave clock: time in ms of sound since the signal started.
+ * App runs it; the flat rings, the 3D bubbles and the report all read it,
+ * so they always agree (and switching views doesn't restart anything).
+ * Only the parts that read it redraw each frame, not the whole app.
+ */
+export class WaveClock {
+  private tMs = 0
+  private readonly listeners = new Set<() => void>()
+  subscribe = (listener: () => void) => {
+    this.listeners.add(listener)
+    return () => {
+      this.listeners.delete(listener)
+    }
+  }
+  get = () => this.tMs
+  set(tMs: number) {
+    if (tMs === this.tMs) return
+    this.tMs = tMs
+    for (const listener of this.listeners) listener()
+  }
+}
+
 export interface WaveClockSettings {
+  /** The shared clock (made once in App). */
+  clock: WaveClock
   room: Room
   /** When each speaker fires, in ms. */
   emit: ReadonlyMap<string, number>
@@ -18,15 +43,11 @@ export interface WaveClockSettings {
 }
 
 /**
- * The sound-wave clock, shared by the flat and 3D views: time in ms of
- * sound since the signal started, running slowed down and looping once the
- * last wave has crossed the room. Only the component using it redraws each
- * frame.
+ * Used once, in App: runs the clock slowed down while playing, looping once
+ * the last wave has crossed the room (with a short pause at the end).
  */
-export function useWaveClock({ room, emit, speedMps, slowdown, playing, restartKey }: WaveClockSettings) {
-  const [tMs, setTMs] = useState(0)
-  const cycleMs = cycleLengthMs(room, emit, speedMps)
-  const loopMs = cycleMs + HOLD_REAL_MS / slowdown
+export function useRunWaveClock({ clock, room, emit, speedMps, slowdown, playing, restartKey }: WaveClockSettings) {
+  const loopMs = cycleLengthMs(room, emit, speedMps) + HOLD_REAL_MS / slowdown
 
   // Keep the latest values for the animation loop without restarting it.
   const loop = useRef({ loopMs, slowdown })
@@ -34,7 +55,7 @@ export function useWaveClock({ room, emit, speedMps, slowdown, playing, restartK
     loop.current = { loopMs, slowdown }
   })
 
-  useEffect(() => setTMs(0), [restartKey])
+  useEffect(() => clock.set(0), [clock, restartKey])
 
   useEffect(() => {
     if (!playing) return
@@ -43,17 +64,19 @@ export function useWaveClock({ room, emit, speedMps, slowdown, playing, restartK
     const tick = (now: number) => {
       const realDt = Math.min(now - last, 100) // don't jump after the tab was hidden
       last = now
-      setTMs((t) => {
-        const next = t + realDt / loop.current.slowdown
-        return next > loop.current.loopMs ? 0 : next
-      })
+      const next = clock.get() + realDt / loop.current.slowdown
+      clock.set(next > loop.current.loopMs ? 0 : next)
       frame = requestAnimationFrame(tick)
     }
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
-  }, [playing])
+  }, [clock, playing])
+}
 
-  return { tMs, cycleMs }
+/** In each view: the shared time now, and how long one run lasts. */
+export function useWaveClock({ clock, room, emit, speedMps }: WaveClockSettings) {
+  const tMs = useSyncExternalStore(clock.subscribe, clock.get)
+  return { tMs, cycleMs: cycleLengthMs(room, emit, speedMps) }
 }
 
 /** "t = 12.3 ms after the signal (100× slower)", held at the end of a run. */

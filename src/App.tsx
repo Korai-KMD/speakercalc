@@ -33,6 +33,7 @@ import { ResultsPanel } from './components/ResultsPanel'
 import { RoomView, type ItemKind, type Selection } from './components/RoomView'
 import { SpeakerPanel } from './components/SpeakerPanel'
 import { WavesLayer, type WavesProps } from './components/WavesLayer'
+import { useRunWaveClock, WaveClock } from './components/useWaveClock'
 import { WavesPanel } from './components/WavesPanel'
 import { WavesReport } from './components/WavesReport'
 import { PeopleByRowPanel } from './components/PeopleByRowPanel'
@@ -251,19 +252,20 @@ function App() {
     : []
   const powerRows = powerNeeds(audience, listeners, models, targetDb, headroomDb)
   // The same sound-wave settings drive the flat rings and the 3D bubbles.
+  // One sound-wave clock for the rings, the 3D bubbles and the report.
+  const [waveClock] = useState(() => new WaveClock())
+  const clockSettings = {
+    clock: waveClock,
+    room,
+    emit,
+    speedMps,
+    slowdown,
+    playing: showWaves && wavesPlaying,
+    restartKey: wavesRestart,
+  }
+  useRunWaveClock(clockSettings)
   const waves: WavesProps | null = showWaves
-    ? {
-        room,
-        speakers: audience,
-        listeners,
-        models,
-        emit,
-        speedMps,
-        slowdown,
-        playing: wavesPlaying,
-        restartKey: wavesRestart,
-        showFlash,
-      }
+    ? { ...clockSettings, speakers: audience, listeners, models, showFlash }
     : null
   // The report beside the room while the waves play: what everyone hears.
   const report = useMemo(
@@ -770,6 +772,7 @@ function App() {
               aria-pressed={showWaves}
               onClick={() => {
                 setShowWaves(!showWaves)
+                setWavesRestart((n) => n + 1) // start the waves from the beginning each time
                 setWavesPlaying(!showWaves && !prefersReducedMotion())
                 setWavesRestart((n) => n + 1)
               }}
