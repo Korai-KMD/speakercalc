@@ -50,13 +50,13 @@ can check every answer.
   names, e.g. `distanceM`, `powerW`, `delayMs`, `splDb`.
 - Flat view zoom: scroll or the buttons zoom (1–20×) around the pointer;
   drag the floor to pan. Symbols and text keep the same size on screen
-  while the room spreads out. People's level numbers show only when zoomed
-  in so that only the room is on screen (no space outside the walls); even
-  then, ones that would overlap are hidden (selected person first, then the
-  active one). The selected person's label and pointing at a person always
-  show the level. Pressing Q hides or shows the numbers above people's
-  heads (flat and 3D views; the selected person's label stays). The printed
-  sheet is never zoomed and shows the numbers.
+  while the room spreads out. On screen (flat and 3D) there are no level
+  numbers above people's heads: the "People by row" panel sums them up
+  (count and quietest–loudest per row of seats, people not in a seat last;
+  open a row to see each person, click one to select them;
+  `model/peopleByRow.ts`). The selected person's label and pointing at a
+  person always show the level. The printed sheet is never zoomed and
+  shows the numbers above people (ones that would overlap are hidden).
 - Copy and paste: Cmd/Ctrl+C copies the last speaker, person, object or
   seat block clicked (clicking an item in the room takes the keyboard from
   any text box); Cmd/Ctrl+V adds a copy 0.5 m right and up (inside the walls),
@@ -74,8 +74,9 @@ can check every answer.
   y only in the drawing code, never in the maths.
 - Calculations keep full precision. Only the display is rounded: dB 1 decimal
   place, ms 1, metres 2, watts 0. Exception: the short level label above each
-  person in the room is whole dB ("94"), to keep a full room readable; the
-  selected person's label, tooltips, panels and the sheet use 1 decimal.
+  person in the sheet's room drawing is whole dB ("94"), to keep a full room
+  readable; the selected person's label, tooltips, panels and the sheet's
+  tables use 1 decimal.
 - Use Australian spelling in the interface (metre, colour, centre).
 - Level map: about 60 squares along the longer wall (never under 0.25 m),
   level at each square's centre. Five fixed 5 dB bands of one blue: under 85,
@@ -138,8 +139,8 @@ Use only these formulas. Do not substitute others.
   line from main to listener and keeps its height; the delay uses 3D
   distances.
 - **People and seats:** listeners are shown as people (P1, P2, ...), each
-  with the combined level they hear always on screen (number plus level
-  band colour). Sitting = ears 1.2 m, standing = 1.7 m. Seats are blocks of
+  with the combined level they hear in the People by row panel and their
+  level band colour (disc behind them) in the flat view. Sitting = ears 1.2 m, standing = 1.7 m. Seats are blocks of
   straight rows facing the stage (row A nearest y = 0, seat 1 on the left);
   each chair's level is worked out like a person sitting there (ears
   1.2 m). A person dragged within 0.4 m of a chair sits in it. "Sit

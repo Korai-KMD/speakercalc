@@ -35,6 +35,8 @@ import { SpeakerPanel } from './components/SpeakerPanel'
 import { WavesLayer, type WavesProps } from './components/WavesLayer'
 import { WavesPanel } from './components/WavesPanel'
 import { WavesReport } from './components/WavesReport'
+import { PeopleByRowPanel } from './components/PeopleByRowPanel'
+import { peopleByRow } from './model/peopleByRow'
 import { WorkedSheet } from './components/WorkedSheet'
 import { alignInLineAndTime, setAllDelays } from './model/align'
 import { delaysAtListener } from './model/delays'
@@ -173,8 +175,6 @@ function App() {
   const [showListeningTest, setShowListeningTest] = useState(false)
   const [showWaves, setShowWaves] = useState(false)
   const [show3d, setShow3d] = useState(false)
-  // Q hides or shows the level numbers above people's heads (screen only).
-  const [hidePeopleNumbers, setHidePeopleNumbers] = useState(false)
   // L turns grid lock on or off: dragged and nudged items land on grid points.
   const [gridLock, setGridLock] = useState(false)
   // A short message after "Sit everyone down" or "Fill seats with people".
@@ -206,6 +206,8 @@ function App() {
     () => new Map(listeners.map((l) => [l.id, levelsAtListener(l, audience, models).totalDb])),
     [listeners, audience, models],
   )
+  // People summed up by the row they sit in, for the People by row panel.
+  const rowGroups = useMemo(() => peopleByRow(listeners, seats, personLevels), [listeners, seats, personLevels])
   const seatLevelsByBlock = useMemo(
     () => new Map<string, SeatLevel[]>(seats.map((b) => [b.id, seatLevels(b, audience, models)])),
     [seats, audience, models],
@@ -568,11 +570,6 @@ function App() {
         setGridLock((on) => !on)
         return
       }
-      if (key === 'q' && !mod) {
-        e.preventDefault()
-        setHidePeopleNumbers((hide) => !hide)
-        return
-      }
       if (!selection) return
       if (e.key === 'Delete' || e.key === 'Backspace') {
         e.preventDefault()
@@ -907,7 +904,6 @@ function App() {
                     personLevels={personLevels}
                     selection={selection}
                     activeListenerId={activeListenerId}
-                    hidePeopleNumbers={hidePeopleNumbers}
                     onSelect={clickItem}
                     waves={waves}
                   />
@@ -930,7 +926,6 @@ function App() {
                   selection={selection}
                   activeListenerId={activeListenerId}
                   levelMap={levelMap}
-                  hidePeopleNumbers={hidePeopleNumbers}
                   gridLocked={gridLock}
                   overlay={waves ? <WavesLayer {...waves} /> : null}
                   onAutoAlign={autoAlign}
@@ -1066,6 +1061,13 @@ function App() {
               />
             )}
             <ResultsPanel listener={activeListener} levels={levels} />
+            {rowGroups.length > 0 && (
+              <PeopleByRowPanel
+                groups={rowGroups}
+                selectedPersonId={selection?.kind === 'listener' ? selection.id : null}
+                onSelectPerson={(id) => select({ kind: 'listener', id })}
+              />
+            )}
             <DelayPanel
               listener={activeListener}
               delays={delays}

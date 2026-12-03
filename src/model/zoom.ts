@@ -66,19 +66,3 @@ export function zoomAt(full: Box, view: View, factor: number, point: { x: number
 export function panBy(full: Box, view: View, dx: number, dy: number): View {
   return clampView(full, { ...view, cx: view.cx - dx, cy: view.cy - dy })
 }
-
-/**
- * True when everything on screen is inside the room: no wall margin or
- * space outside the room is showing (you have zoomed in past the walls).
- * People's level numbers are only drawn then, so the zoomed-out overview
- * stays clean.
- */
-export function onlyRoomVisible(visible: Box, room: { widthM: number; lengthM: number }): boolean {
-  const slack = 1e-6
-  return (
-    visible.x >= -slack &&
-    visible.y >= -slack &&
-    visible.x + visible.width <= room.widthM + slack &&
-    visible.y + visible.height <= room.lengthM + slack
-  )
-}

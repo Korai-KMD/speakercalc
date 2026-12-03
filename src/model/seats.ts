@@ -184,6 +184,16 @@ export function seatNear(p: Point, blocks: readonly SeatBlock[]): Seat | null {
 /** A person this close to a seat's centre (in metres) is sitting in it. */
 const IN_SEAT_M = 0.01
 
+/** The seat a person is sitting in, or null if they are not in one. */
+export function seatOf(p: Point, blocks: readonly SeatBlock[]): Seat | null {
+  for (const block of blocks) {
+    for (const seat of seatsOf(block)) {
+      if (Math.hypot(p.x - seat.x, p.y - seat.y) <= IN_SEAT_M) return seat
+    }
+  }
+  return null
+}
+
 /** The ids of seats someone is sitting in. */
 export function takenSeatIds(listeners: readonly Listener[], blocks: readonly SeatBlock[]): Set<string> {
   const taken = new Set<string>()

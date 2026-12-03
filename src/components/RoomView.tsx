@@ -10,7 +10,7 @@ import { blockSize, type SeatBlock, type SeatLevel } from '../model/seats'
 import type { PlacedSpeaker } from '../model/speakers'
 import { gridStepM as gridStepFor } from '../model/grid'
 import { labelsThatFit, type LabelBox } from '../model/labels'
-import { fitView, onlyRoomVisible, panBy, viewBox, zoomAt, type Box, type View } from '../model/zoom'
+import { fitView, panBy, viewBox, zoomAt, type Box, type View } from '../model/zoom'
 import { RoomScaleContext } from './roomScale'
 
 export type ItemKind = 'speaker' | 'listener' | 'object' | 'seats'
@@ -43,8 +43,6 @@ interface Props {
   onMove: (kind: ItemKind, id: string, position: Point) => void
   /** Scroll to zoom and drag the floor to pan. Off for the printed sheet. */
   zoomable?: boolean
-  /** Hide the level numbers above people's heads (Q key); the selected person's label stays. */
-  hidePeopleNumbers?: boolean
   /** Grid lock is on (L key): items land on grid points. Shown on the grid note. */
   gridLocked?: boolean
 }
@@ -93,7 +91,6 @@ export function RoomView({
   onSelect,
   onMove,
   zoomable = true,
-  hidePeopleNumbers = false,
   gridLocked = false,
 }: Props) {
   const svgRef = useRef<SVGSVGElement>(null)
@@ -196,12 +193,11 @@ export function RoomView({
 
   const activeListener = listeners.find((l) => l.id === activeListenerId)
 
-  // Level numbers above people show only once you've zoomed in so the screen is all room
-  // (on the printed sheet they always show). The selected person's label always shows.
-  // Pressing Q hides them all (on screen only).
-  const numbersOn = !hidePeopleNumbers && (!zoomable || onlyRoomVisible(shown, room))
-  // Even then, only labels with space to spare are drawn, so they never pile up. The
-  // selected person goes first, then the active one, then everyone else.
+  // Level numbers above people show only on the printed sheet; on screen the People by row
+  // panel sums them up. The selected person's label always shows. Only labels with space
+  // to spare are drawn, so they never pile up: the selected person first, then the active
+  // one, then everyone else.
+  const numbersOn = !zoomable
   const labelFont = unit * 0.75
   const rank = (l: Listener) => (isSelected('listener', l.id) ? 0 : l.id === activeListenerId ? 1 : 2)
   const labelBoxes: LabelBox[] = [...listeners]
@@ -221,7 +217,6 @@ export function RoomView({
       }
     })
   const labelled = labelsThatFit(labelBoxes)
-  const hiddenLabels = listeners.length - labelled.size
 
   return (
     <figure className="room-figure">
@@ -612,16 +607,6 @@ export function RoomView({
       {zoomable && (
         <p className="hint screen-only zoom-hint">
           Scroll to zoom, drag the floor to move around.
-          {listeners.length > 0 &&
-            hidePeopleNumbers &&
-            ' The dB numbers above people are hidden: press Q to show them.'}
-          {listeners.length > 0 &&
-            !hidePeopleNumbers &&
-            !numbersOn &&
-            ' Zoom in until the walls are off the screen to see the dB numbers above people (or point at a person).'}
-          {numbersOn &&
-            hiddenLabels > 0 &&
-            ` ${hiddenLabels} ${hiddenLabels === 1 ? 'level label is' : 'level labels are'} hidden to avoid overlapping: zoom in to see more, or point at a person.`}
         </p>
       )}
       {levelMap && (
