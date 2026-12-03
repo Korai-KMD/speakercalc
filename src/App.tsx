@@ -34,6 +34,7 @@ import { RoomView, type ItemKind, type Selection } from './components/RoomView'
 import { SpeakerPanel } from './components/SpeakerPanel'
 import { WavesLayer, type WavesProps } from './components/WavesLayer'
 import { WavesPanel } from './components/WavesPanel'
+import { WavesReport } from './components/WavesReport'
 import { WorkedSheet } from './components/WorkedSheet'
 import { alignInLineAndTime, setAllDelays } from './model/align'
 import { delaysAtListener } from './model/delays'
@@ -78,6 +79,7 @@ import {
   type SpeakerRole,
 } from './model/speakers'
 import { arrivals, emitTimes } from './model/waves'
+import { wavesReport } from './model/wavesReport'
 
 /** The 3D view and its library are only downloaded the first time it is opened. */
 const Room3D = lazy(() => import('./components/Room3D'))
@@ -216,7 +218,7 @@ function App() {
     [showLevelMap, room, audience, models, mapEarHeightM],
   )
   const speedMps = speedOfSound(temperatureC)
-  const emit = emitTimes(audience, wavesUseDelays)
+  const emit = useMemo(() => emitTimes(audience, wavesUseDelays), [audience, wavesUseDelays])
   const listenerArrivals = activeListener
     ? arrivals(activeListener, audience, models, emit, speedMps)
     : []
@@ -235,6 +237,12 @@ function App() {
         restartKey: wavesRestart,
       }
     : null
+  // The report beside the room while the waves play: what everyone hears.
+  const report = useMemo(
+    () =>
+      showWaves ? wavesReport(listeners, audience, models, emit, speedMps, temperatureC, offsetMs) : null,
+    [showWaves, listeners, audience, models, emit, speedMps, temperatureC, offsetMs],
+  )
   const suggestion = activeListener ? suggestionFromRoom(levels, delays, activeListener.label) : null
 
   /**
@@ -1050,6 +1058,13 @@ function App() {
           </div>
 
           <aside className="results sidebar">
+            {waves && report && (
+              <WavesReport
+                report={report}
+                clock={waves}
+                onSelectPerson={(id) => select({ kind: 'listener', id })}
+              />
+            )}
             <ResultsPanel listener={activeListener} levels={levels} />
             <DelayPanel
               listener={activeListener}

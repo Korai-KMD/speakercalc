@@ -42,8 +42,8 @@ export function WavesPanel({
         Every speaker sends out one clap. It spreads out at the speed of sound as a growing ball
         that fills the whole room, up, down and sideways; each ring is that ball seen from above
         (in the 3D view you see the ball itself, cut off at the walls).
-        Thick, dark rings are loud; thin, faint rings are quiet. The label is the level at the
-        ring. Listeners light up when a clap reaches their ears, which takes longer for a
+        Thick, dark rings are loud; thin, faint rings are quiet. The Sound waves report beside
+        the room sums up what everyone hears. Listeners light up when a clap reaches their ears, which takes longer for a
         speaker high above them.
       </p>
 

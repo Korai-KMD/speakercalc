@@ -88,7 +88,11 @@ can check every answer.
   70 dB (faintest) to 120 dB (strongest). Slowed down 50–400×. In the 3D
   view the same clap is a see-through bubble (more see-through when quieter)
   cut off at the walls, floor and ceiling; both views share one clock
-  (`useWaveClock`) and the maths in `waves.ts`.
+  (`useWaveClock`) and the maths in `waves.ts`. No numbers ride on the
+  rings: while the waves play, a "Sound waves report" in the right sidebar
+  sums up each person's level, first sound and timing (fine, delay first,
+  echo), loudest and quietest, and how many the sound has reached
+  (`model/wavesReport.ts`).
 
 ## The acoustics rules
 

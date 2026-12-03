@@ -40,32 +40,18 @@ export function WavesLayer(props: WavesProps) {
         <rect x={0} y={0} width={widthM} height={lengthM} />
       </clipPath>
       <g clipPath={`url(#${clipId})`}>
-        {rings.map((r) => {
-          const labelX = r.speaker.x + r.radiusM * Math.SQRT1_2
-          const labelY = toSvgY(r.speaker.y + r.radiusM * Math.SQRT1_2)
-          return (
-            <g key={r.speaker.id} className={`wave wave-${r.speaker.role}`}>
-              <circle
-                cx={r.speaker.x}
-                cy={toSvgY(r.speaker.y)}
-                r={r.radiusM}
-                strokeWidth={unit * (0.04 + 0.3 * r.strength)}
-                strokeOpacity={0.15 + 0.85 * r.strength}
-              />
-              {r.radiusM > 1.5 && (
-                <text
-                  x={labelX}
-                  y={labelY}
-                  fontSize={unit * 0.6}
-                  strokeWidth={unit * 0.08}
-                  className="wave-label"
-                >
-                  {r.speaker.label} {r.levelDb.toFixed(0)} dB
-                </text>
-              )}
-            </g>
-          )
-        })}
+        {/* No numbers on the rings: the Sound waves report beside the room sums them up. */}
+        {rings.map((r) => (
+          <g key={r.speaker.id} className={`wave wave-${r.speaker.role}`}>
+            <circle
+              cx={r.speaker.x}
+              cy={toSvgY(r.speaker.y)}
+              r={r.radiusM}
+              strokeWidth={unit * (0.04 + 0.3 * r.strength)}
+              strokeOpacity={0.15 + 0.85 * r.strength}
+            />
+          </g>
+        ))}
       </g>
       {flashing.map((l) => (
         <circle
