@@ -56,6 +56,8 @@ import {
   createSeatBlock,
   fillSeats,
   keepSeatsInside,
+  MAX_ROWS,
+  MAX_SEATS_PER_ROW,
   SEAT_EAR_HEIGHT_M,
   seatLevels,
   seatNear,
@@ -848,6 +850,41 @@ function App() {
                     onChange={(t) => change('temperature', (p) => ({ ...p, temperatureC: t }))}
                   />
                 </div>
+                {/* Only while a block of seats is selected: its size, like the room size above. */}
+                {selectedSeats && (
+                  <div className="field-row seat-size-row">
+                    <span className="seat-size-name">{selectedSeats.label || 'Seats'}</span>
+                    <NumberField
+                      label="Rows"
+                      value={selectedSeats.rows}
+                      min={1}
+                      max={MAX_ROWS}
+                      decimals={0}
+                      commitOnBlur
+                      onChange={(rows) =>
+                        updateSeats(selectedSeats.id, { rows: Math.round(rows) }, `rows:${selectedSeats.id}`)
+                      }
+                    />
+                    <NumberField
+                      label="Seats per row"
+                      value={selectedSeats.seatsPerRow}
+                      min={1}
+                      max={MAX_SEATS_PER_ROW}
+                      decimals={0}
+                      commitOnBlur
+                      onChange={(n) =>
+                        updateSeats(
+                          selectedSeats.id,
+                          { seatsPerRow: Math.round(n) },
+                          `seatsPerRow:${selectedSeats.id}`,
+                        )
+                      }
+                    />
+                    <span className="seat-size-total">
+                      = {selectedSeats.rows * selectedSeats.seatsPerRow} seats
+                    </span>
+                  </div>
+                )}
               </div>
 
               {show3d ? (

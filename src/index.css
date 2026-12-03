@@ -247,6 +247,19 @@ select:focus-visible {
   max-width: 32rem;
 }
 
+/* Rows and seats per row of the selected seat block, on its own line under the room size. */
+.room-header .seat-size-row {
+  flex-basis: 100%;
+  align-items: flex-end;
+}
+
+.seat-size-name,
+.seat-size-total {
+  color: var(--text);
+  font-weight: 600;
+  padding-bottom: 0.45rem;
+}
+
 .room-figure {
   margin: 0;
 }
