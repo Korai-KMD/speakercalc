@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import data from '../acoustics/hand-calculations.json'
+import { delayTime } from '../acoustics/acoustics'
 import { delaysAtListener } from './delays'
 import type { Listener } from './listeners'
 import type { PlacedSpeaker, SpeakerRole } from './speakers'
@@ -88,6 +89,17 @@ describe('delaysAtListener', () => {
     )
     expect(result.rows[0].behindMain).toBe(true)
     expect(result.rows[0].delayMs).toBe(0)
+  })
+
+  it('gives a delay, with no warning, to a delay speaker a little further away than the main', () => {
+    // 1 m further: the travel time is negative but the offset covers it.
+    const speakers = [speakerAt('Main', 'main', 10, 10), speakerAt('Delay', 'delay', 10, 9)]
+    const row = delaysAtListener(listener, speakers, 20, 15).rows[0]
+    expect(row.travelMs).toBeLessThan(0)
+    expect(row.behindMain).toBe(false)
+    expect(row.delayMs).toBe(delayTime(row.mainDistanceM, row.delayDistanceM, 20, 15))
+    expect(row.delayMs).toBeGreaterThan(0)
+    expect(row.delayMs - row.travelMs).toBeCloseTo(15, 6)
   })
 
   it('says so when there is no main speaker', () => {

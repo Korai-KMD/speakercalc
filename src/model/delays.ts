@@ -37,7 +37,10 @@ export interface DelayRow {
   travelMs: number
   /** The delay to set on this speaker, in ms. Never below 0. */
   delayMs: number
-  /** True when this delay speaker is further from the listener than the main speaker. */
+  /**
+   * True when the delay works out below 0 ms: the delay speaker is so much further from the
+   * listener than the main that even the offset can't make up for it, so 0 ms is used.
+   */
   behindMain: boolean
   /** The delay currently set on the speaker, in ms. */
   settingMs: number
@@ -106,9 +109,12 @@ export function delaysAtListener(
       mainDistanceM,
       linked: link !== null,
       delayDistanceM,
-      travelMs: delayTime(mainDistanceM, delayDistanceM, temperatureC, 0),
+      // Not clamped: negative when the delay speaker is further away than the main.
+      travelMs: travelTimeMs(mainDistanceM, temperatureC) - travelTimeMs(delayDistanceM, temperatureC),
       delayMs: delayTime(mainDistanceM, delayDistanceM, temperatureC, offsetMs),
-      behindMain: delayDistanceM > mainDistanceM,
+      // CLAUDE.md: warn only when the result is below 0 ms (and 0 ms is used).
+      behindMain:
+        travelTimeMs(mainDistanceM, temperatureC) - travelTimeMs(delayDistanceM, temperatureC) + offsetMs < 0,
       settingMs: speaker.delayMs,
       gapMs,
       timing: gapMs < 0 ? 'early' : gapMs > PRECEDENCE_WINDOW_MS ? 'echo' : 'ok',
