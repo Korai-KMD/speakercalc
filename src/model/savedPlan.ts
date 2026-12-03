@@ -6,7 +6,8 @@
  * Pure functions only; the browser storage itself is used in App.
  */
 import { parseLibrary, type SpeakerModel } from './library'
-import type { Plan } from './plan'
+import { MAX_CEILING_M, MAX_ROOM_M, MIN_CEILING_M, MIN_ROOM_M, type Plan } from './plan'
+import { MAX_ROWS, MAX_SEATS_PER_ROW } from './seats'
 
 /** The browser storage key the plan is saved under. */
 export const SAVE_KEY = 'speaker-planner.saved-plan'
@@ -165,5 +166,62 @@ export function planFromText(saved: string): ReadResult {
   )
 
   if (c.problems.length > 0) return { ok: false, problems: c.problems }
-  return { ok: true, plan: p as unknown as Plan, models, savedAt }
+  // Every field has the right type. Now check the values are possible in this room.
+  const plan = p as unknown as Plan
+  const range = rangeProblems(plan, models)
+  if (range.length > 0) return { ok: false, problems: range }
+  return { ok: true, plan, models, savedAt }
+}
+
+/**
+ * Values the app itself never allows: a room bigger or smaller than the
+ * Room boxes allow, things outside the walls or above the ceiling, more power
+ * than a speaker's model is rated for, more rows or seats than the seat boxes
+ * allow, or two items with the same id.
+ */
+function rangeProblems(plan: Plan, models: readonly SpeakerModel[]): string[] {
+  const problems: string[] = []
+  const { widthM, lengthM, heightM } = plan.room
+  const between = (v: number, lo: number, hi: number) => v >= lo && v <= hi
+  if (!between(widthM, MIN_ROOM_M, MAX_ROOM_M) || !between(lengthM, MIN_ROOM_M, MAX_ROOM_M)) {
+    problems.push(`Room: width and length must be ${MIN_ROOM_M}–${MAX_ROOM_M} m.`)
+  }
+  if (!between(heightM, MIN_CEILING_M, MAX_CEILING_M)) {
+    problems.push(`Room: the ceiling must be ${MIN_CEILING_M}–${MAX_CEILING_M} m.`)
+  }
+  if (plan.mapEarHeightM > heightM) problems.push('Settings: the level map height is above the ceiling.')
+
+  const inside = (where: string, item: { x: number; y: number }) => {
+    if (!between(item.x, 0, widthM) || !between(item.y, 0, lengthM)) problems.push(`${where}: is outside the room.`)
+  }
+  const belowCeiling = (where: string, z: number) => {
+    if (z > heightM) problems.push(`${where}: is above the ceiling.`)
+  }
+  for (const s of plan.speakers) {
+    const where = `Speaker ${s.label || s.id}`
+    inside(where, s)
+    belowCeiling(where, s.z)
+    const model = models.find((m) => m.id === s.modelId)
+    if (model && s.powerW > model.powerContinuousW) {
+      problems.push(`${where}: ${s.powerW} W is more than its model's ${model.powerContinuousW} W.`)
+    }
+  }
+  for (const l of plan.listeners) {
+    inside(`Person ${l.label || l.id}`, l)
+    belowCeiling(`Person ${l.label || l.id}`, l.z)
+  }
+  for (const o of plan.objects) inside(`Object ${o.label || o.id}`, o)
+  for (const b of plan.seats) {
+    const where = `Seat block ${b.label || b.id}`
+    inside(where, b)
+    if (b.rows > MAX_ROWS) problems.push(`${where}: more than ${MAX_ROWS} rows.`)
+    if (b.seatsPerRow > MAX_SEATS_PER_ROW) problems.push(`${where}: more than ${MAX_SEATS_PER_ROW} seats per row.`)
+  }
+
+  const seen = new Set<string>()
+  for (const item of [...plan.speakers, ...plan.listeners, ...plan.objects, ...plan.seats]) {
+    if (seen.has(item.id)) problems.push(`Two items share the id "${item.id}".`)
+    seen.add(item.id)
+  }
+  return problems
 }

@@ -87,6 +87,44 @@ describe('saving and reading back a plan', () => {
   })
 })
 
+describe('values the app never allows', () => {
+  const problemsOf = (text: string) => {
+    const result = planFromText(text)
+    return result.ok ? [] : result.problems
+  }
+
+  it('rejects a seat block bigger than the seat boxes allow, instead of freezing', () => {
+    const text = damaged((s) => {
+      const block = (s.plan.seats as Record<string, unknown>[])[0]
+      block.rows = 100000
+      block.seatsPerRow = 100000
+    })
+    expect(problemsOf(text)).toHaveLength(2)
+  })
+
+  it('rejects things outside the room or above the ceiling', () => {
+    const text = damaged((s) => {
+      ;(s.plan.speakers as Record<string, unknown>[])[0].x = 50
+      ;(s.plan.listeners as Record<string, unknown>[])[0].z = 9
+    })
+    expect(problemsOf(text)).toEqual(['Speaker M1: is outside the room.', 'Person P1: is above the ceiling.'])
+  })
+
+  it("rejects more power than the speaker's model is rated for", () => {
+    const text = damaged((s) => {
+      ;(s.plan.speakers as Record<string, unknown>[])[0].powerW = models[0].powerContinuousW + 1
+    })
+    expect(problemsOf(text)).toHaveLength(1)
+  })
+
+  it('rejects two items with the same id', () => {
+    const text = damaged((s) => {
+      ;(s.plan.listeners as Record<string, unknown>[])[0].id = 's1'
+    })
+    expect(problemsOf(text)).toEqual(['Two items share the id "s1".'])
+  })
+})
+
 describe('clearPlaced', () => {
   it('removes everything placed and keeps the room and settings', () => {
     const cleared = clearPlaced(plan)

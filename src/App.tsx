@@ -46,7 +46,15 @@ import { record, redo, startHistory, undo } from './model/history'
 import { buildLevelMap, LEVEL_BANDS } from './model/levelMap'
 import { suggestionFromRoom } from './model/listeningTest'
 import { mergeLibrary, parseLibrary, parseLibraryText, type SpeakerModel } from './model/library'
-import { clearPlaced, placedCount, type Plan } from './model/plan'
+import {
+  clearPlaced,
+  MAX_CEILING_M,
+  MAX_ROOM_M,
+  MIN_CEILING_M,
+  MIN_ROOM_M,
+  placedCount,
+  type Plan,
+} from './model/plan'
 import { planFromText, planToText, SAVE_KEY } from './model/savedPlan'
 import {
   createListener,
@@ -88,10 +96,6 @@ import { wavesReport } from './model/wavesReport'
 /** The 3D view and its library are only downloaded the first time it is opened. */
 const Room3D = lazy(() => import('./components/Room3D'))
 
-const MIN_ROOM_M = 1
-const MAX_ROOM_M = 200
-const MIN_CEILING_M = 2
-const MAX_CEILING_M = 50
 const MIN_TEMPERATURE_C = -20
 const MAX_TEMPERATURE_C = 50
 

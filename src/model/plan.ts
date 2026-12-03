@@ -5,6 +5,12 @@ import type { RoomObject } from './objects'
 import type { SeatBlock } from './seats'
 import type { PlacedSpeaker } from './speakers'
 
+/** Room size limits, in metres (the Room boxes and a saved plan both keep to these). */
+export const MIN_ROOM_M = 1
+export const MAX_ROOM_M = 200
+export const MIN_CEILING_M = 2
+export const MAX_CEILING_M = 50
+
 export interface Plan {
   room: Room
   temperatureC: number
