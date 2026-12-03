@@ -123,6 +123,183 @@ const BUBBLE_FAINTEST = 0.05
 /** … and this solid at their strongest (120 dB). */
 const BUBBLE_STRONGEST = 0.45
 
+/* ---------- Realistic speakers (drawing only) ---------- */
+
+/** Colours of a speaker's parts. The role colour is only the thin strip around the front. */
+interface Finish {
+  strip: string
+  muted: boolean
+}
+
+const CABINET = '#26282c'
+const GRILLE = '#17181b'
+const CONE = '#3b3e44'
+const SURROUND = '#0e0f11'
+const METAL = '#8a8f98'
+
+/** A material; muted speakers are see-through. */
+function paint(color: string, f: Finish, roughness = 0.8, metalness = 0): THREE.MeshStandardMaterial {
+  return new THREE.MeshStandardMaterial({
+    color,
+    roughness,
+    metalness,
+    transparent: f.muted,
+    opacity: f.muted ? 0.3 : 1,
+  })
+}
+
+/** A round bar from a to b (stand legs, poles, rigging). */
+function rod(a: THREE.Vector3, b: THREE.Vector3, radius: number, material: THREE.Material): THREE.Mesh {
+  const length = a.distanceTo(b)
+  const bar = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, length, 10), material)
+  bar.position.copy(a).add(b).multiplyScalar(0.5)
+  bar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize())
+  return bar
+}
+
+/**
+ * The front of a speaker, facing +z: a round woofer cone in the lower part
+ * and a square horn (tweeter) above it, on a baffle w wide and h tall.
+ */
+function drivers(w: number, h: number, f: Finish): THREE.Group {
+  const g = new THREE.Group()
+  const r = Math.min(w * 0.4, h * 0.28)
+  // Woofer: a shallow open cone, a rubber surround ring and a dust cap.
+  const woofer = new THREE.Group()
+  const cone = new THREE.Mesh(
+    new THREE.CylinderGeometry(r * 0.92, r * 0.25, r * 0.35, 32, 1, true),
+    paint(CONE, f, 0.9),
+  )
+  cone.rotation.x = Math.PI / 2 // axis along z, wide end at the front
+  cone.position.z = -r * 0.17
+  cone.material.side = THREE.DoubleSide
+  const surround = new THREE.Mesh(new THREE.TorusGeometry(r * 0.94, r * 0.07, 10, 36), paint(SURROUND, f, 1))
+  const cap = new THREE.Mesh(
+    new THREE.SphereGeometry(r * 0.24, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+    paint(CONE, f, 0.6),
+  )
+  cap.rotation.x = Math.PI / 2
+  cap.position.z = -r * 0.3
+  woofer.add(cone, surround, cap)
+  woofer.position.y = -h * 0.2
+  // Horn: a square flare narrowing into the cabinet, with the tweeter at its throat.
+  const mouth = Math.min(w * 0.36, h * 0.2)
+  const horn = new THREE.Mesh(
+    new THREE.CylinderGeometry(mouth, mouth * 0.25, mouth * 0.8, 4, 1, true),
+    paint(SURROUND, f, 0.5),
+  )
+  horn.material.side = THREE.DoubleSide
+  horn.rotation.set(Math.PI / 2, Math.PI / 4, 0)
+  horn.position.set(0, h * 0.27, -mouth * 0.4)
+  const tweeter = new THREE.Mesh(new THREE.CircleGeometry(mouth * 0.22, 16), paint(METAL, f, 0.3, 0.8))
+  tweeter.position.set(0, h * 0.27, -mouth * 0.79)
+  g.add(woofer, horn, tweeter)
+  return g
+}
+
+/** A thin coloured frame around a w × h front, so the role shows at a glance. */
+function frontStrip(w: number, h: number, f: Finish): THREE.Group {
+  const g = new THREE.Group()
+  const t = Math.min(w, h) * 0.05
+  const m = paint(f.strip, f, 0.5)
+  const bars: [number, number, number, number][] = [
+    [w, t, 0, h / 2 - t / 2],
+    [w, t, 0, -h / 2 + t / 2],
+    [t, h, -w / 2 + t / 2, 0],
+    [t, h, w / 2 - t / 2, 0],
+  ]
+  for (const [bw, bh, x, y] of bars) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, t * 0.4), m)
+    bar.position.set(x, y, 0)
+    g.add(bar)
+  }
+  return g
+}
+
+/** A box speaker W wide, H tall, D deep, centred on the origin, its front facing +z. */
+function cabinet(W: number, H: number, D: number, f: Finish): THREE.Group {
+  const g = new THREE.Group()
+  g.add(new THREE.Mesh(new THREE.BoxGeometry(W, H, D), paint(CABINET, f)))
+  const grille = new THREE.Mesh(new THREE.PlaneGeometry(W * 0.94, H * 0.94), paint(GRILLE, f, 1))
+  grille.position.z = D / 2 + 0.002
+  const front = drivers(W, H, f)
+  front.position.z = D / 2 + 0.004
+  const strip = frontStrip(W, H, f)
+  strip.position.z = D / 2 + 0.006
+  g.add(grille, front, strip)
+  return g
+}
+
+/**
+ * A foldback wedge: low at the front, higher at the back, with the sloped
+ * front (cone and horn) facing +z and up, at the performer. Sits on y = 0.
+ */
+function wedge(W: number, H: number, D: number, f: Finish): THREE.Group {
+  const g = new THREE.Group()
+  const low = H * 0.2
+  const high = H
+  // Side profile in (z, y), pulled out sideways into a solid.
+  const profile = new THREE.Shape([
+    new THREE.Vector2(-D / 2, 0),
+    new THREE.Vector2(D / 2, 0),
+    new THREE.Vector2(D / 2, low),
+    new THREE.Vector2(-D / 2, high),
+  ])
+  const body = new THREE.ExtrudeGeometry(profile, { depth: W, bevelEnabled: false })
+  body.rotateY(-Math.PI / 2) // profile x becomes z; the extrusion runs across x
+  body.translate(W / 2, 0, 0)
+  g.add(new THREE.Mesh(body, paint(CABINET, f)))
+  // The sloped front: where it is, which way it faces, and how long it is.
+  const faceLength = Math.hypot(D, high - low)
+  const tilt = Math.atan2(D, high - low) // from straight up, towards +z
+  const front = new THREE.Group()
+  const grille = new THREE.Mesh(new THREE.PlaneGeometry(W * 0.94, faceLength * 0.9), paint(GRILLE, f, 1))
+  const face = drivers(W, faceLength, f)
+  face.position.z = 0.002
+  const strip = frontStrip(W, faceLength, f)
+  strip.position.z = 0.004
+  front.add(grille, face, strip)
+  front.position.set(0, (low + high) / 2, 0)
+  front.rotation.x = -tilt // lie flat on the slope, facing +z and up
+  front.translateZ(0.002)
+  g.add(front)
+  return g
+}
+
+/** A tripod stand from the floor up to a speaker's bottom at the given point. */
+function tripod(top: THREE.Vector3, k: number, f: Finish): THREE.Group {
+  const g = new THREE.Group()
+  const m = paint('#1c1d20', f, 0.6, 0.4)
+  const hubHeight = Math.min(0.7 * k, top.y * 0.45)
+  const hub = new THREE.Vector3(top.x, hubHeight, top.z)
+  g.add(rod(new THREE.Vector3(top.x, hubHeight * 0.8, top.z), top, 0.025 * k, m))
+  const spread = Math.max(0.35 * k, hubHeight * 0.8)
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2
+    const foot = new THREE.Vector3(top.x + Math.cos(a) * spread, 0, top.z + Math.sin(a) * spread)
+    g.add(rod(hub, foot, 0.018 * k, m))
+  }
+  return g
+}
+
+/** A U-shaped rigging bracket around a W × H × D cabinet (centred on the origin), and its top point. */
+function yoke(W: number, H: number, D: number, k: number, f: Finish): { group: THREE.Group; top: number } {
+  const g = new THREE.Group()
+  const m = paint(METAL, f, 0.4, 0.7)
+  const t = 0.03 * k
+  const top = H / 2 + 0.15 * k
+  const sideH = top + t / 2
+  for (const side of [-1, 1]) {
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(t, sideH, D * 0.35), m)
+    plate.position.set(side * (W / 2 + t / 2), top - sideH / 2 + t / 2, 0)
+    g.add(plate)
+  }
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(W + t * 2, t, D * 0.35), m)
+  bar.position.y = top
+  g.add(bar)
+  return { group: g, top }
+}
+
 /**
  * Sound waves in 3D: each clap is a see-through bubble growing from its
  * speaker in every direction, cut off at the walls, floor and ceiling. Fainter
@@ -430,41 +607,73 @@ export default function Room3D({
       if (o.label) group.add(label(o.label, v({ x: o.x, y: o.y, z: o.heightM + 0.3 * k })))
     }
 
-    // Speakers: boxes at their real height, on a thin pole down to the floor, or hanging on
-    // a line from the ceiling. Foldback wedges are low, wide and tilted back at the stage.
+    // Speakers drawn like real ones: a black cabinet with a woofer cone and a horn on the
+    // front, a thin role-coloured frame (red main, grey delay, purple foldback), on a tripod
+    // stand or hung in a bracket. Mains and delays face the audience (the back wall);
+    // foldback wedges lie on the stage facing the performers. Drawing only: the maths still
+    // treats every speaker as sending sound equally in all directions.
     for (const sp of speakers) {
       const main = sp.role === 'main'
       const foldback = sp.role === 'foldback'
+      const finish: Finish = {
+        strip: main ? colours.main : foldback ? colours.foldback : colours.delay,
+        muted: sp.muted,
+      }
       const size = (main ? 0.6 : 0.45) * k
-      const geometry = foldback
-        ? new THREE.BoxGeometry(size * 1.4, size * 0.6, size)
-        : new THREE.BoxGeometry(size, size * 1.5, size)
-      const box = new THREE.Mesh(
-        geometry,
-        new THREE.MeshStandardMaterial({
-          color: main ? colours.main : foldback ? colours.foldback : colours.delay,
-          transparent: sp.muted,
-          opacity: sp.muted ? 0.3 : 1,
-        }),
-      )
-      box.position.copy(v(sp))
-      // A wedge leans back towards the stage wall (y = 0), where the performers are.
-      if (foldback) box.rotation.x = -0.5
-      box.userData.selection = { kind: 'speaker', id: sp.id } satisfies Selection
-      picks.push(box)
-      group.add(box)
+      const at = v(sp)
+      const body = new THREE.Group()
+      let topY: number // height of the top of the drawing, for the label
+      if (foldback) {
+        const W = size * 1.4
+        const H = size * 0.75
+        const D = size * 1.1
+        const w = wedge(W, H, D, finish)
+        const base = Math.max(0, at.y - H / 2) // centred on its height, never below the floor
+        w.position.set(at.x, base, at.z)
+        body.add(w)
+        topY = base + H
+      } else {
+        const W = size
+        const H = size * 1.5
+        const D = size * 0.9
+        const box = cabinet(W, H, D, finish)
+        box.position.copy(at)
+        box.rotation.y = Math.PI // front (+z) turned to face the audience (towards the back wall)
+        body.add(box)
+        if (sp.mount === 'hung') {
+          const { group: bracket, top } = yoke(W, H, D, k, finish)
+          bracket.position.copy(at)
+          body.add(bracket)
+          const ceiling = new THREE.Vector3(at.x, room.heightM, at.z)
+          const hook = new THREE.Vector3(at.x, at.y + top, at.z)
+          if (ceiling.y > hook.y) body.add(rod(hook, ceiling, 0.012 * k, paint(METAL, finish, 0.4, 0.7)))
+          topY = at.y + top
+        } else {
+          const bottom = new THREE.Vector3(at.x, at.y - H / 2, at.z)
+          if (bottom.y > 0.05) body.add(tripod(bottom, k, finish))
+          topY = at.y + H / 2
+        }
+      }
+      // Every part can be clicked to select the speaker.
+      body.traverse((part) => {
+        if (part instanceof THREE.Mesh) {
+          part.userData.selection = { kind: 'speaker', id: sp.id } satisfies Selection
+          picks.push(part)
+        }
+      })
+      group.add(body)
       if (isSelected('speaker', sp.id)) {
-        const ring = outline(new THREE.BoxGeometry(size * 1.3, size * 1.8, size * 1.3), colours.accent)
-        ring.position.copy(box.position)
+        const bounds = new THREE.Box3().setFromObject(body)
+        const extent = bounds.getSize(new THREE.Vector3()).multiplyScalar(1.1)
+        const ring = outline(new THREE.BoxGeometry(extent.x, extent.y, extent.z), colours.accent)
+        bounds.getCenter(ring.position)
         group.add(ring)
       }
       const hung = sp.mount === 'hung' && !foldback
-      if (hung) group.add(line([v(sp), v({ ...sp, z: room.heightM })], colours.wall, 0.8))
-      else if (!foldback) group.add(line([v({ ...sp, z: 0 }), v(sp)], colours.wall, 0.35))
       group.add(
         label(
           `${sp.label}${foldback ? ' foldback' : ''}${hung ? ' (hung)' : ''}${sp.muted ? ' (muted)' : ''} · ${sp.z.toFixed(1)} m`,
-          v({ ...sp, z: sp.z + size * 1.2 }),
+          new THREE.Vector3(at.x, topY + 0.35 * k, at.z),
         ),
       )
       const linked = linkedMain(sp, speakers)
