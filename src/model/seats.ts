@@ -165,12 +165,20 @@ export function quietestAndLoudest(
   return { quietest, loudest }
 }
 
-/** The seat nearest a point, if one is within SNAP_TO_SEAT_M; for sitting a person down. */
-export function seatNear(p: Point, blocks: readonly SeatBlock[]): Seat | null {
+/**
+ * The free seat nearest a point, if one is within SNAP_TO_SEAT_M; for sitting a
+ * person down. Seats in `taken` (someone already sits there) are skipped.
+ */
+export function seatNear(
+  p: Point,
+  blocks: readonly SeatBlock[],
+  taken: ReadonlySet<string> = new Set(),
+): Seat | null {
   let best: Seat | null = null
   let bestD = SNAP_TO_SEAT_M
   for (const block of blocks) {
     for (const seat of seatsOf(block)) {
+      if (taken.has(seat.id)) continue
       const d = Math.hypot(seat.x - p.x, seat.y - p.y)
       if (d <= bestD) {
         best = seat

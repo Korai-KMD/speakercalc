@@ -130,6 +130,12 @@ describe('seatNear', () => {
   it('finds nothing when the person is not near a seat', () => {
     expect(seatNear({ x: 2, y: 2 }, [block])).toBeNull()
   })
+
+  it('skips a seat someone is already sitting in', () => {
+    const seat1 = seatNear({ x: 9.3, y: 9.1 }, [block])
+    const next = seatNear({ x: 9.3, y: 9.1 }, [block], new Set([seat1?.id ?? '']))
+    expect(next?.id).not.toBe(seat1?.id)
+  })
 })
 
 describe('sitEveryone', () => {

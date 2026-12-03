@@ -494,7 +494,9 @@ function App() {
   /** Dragging in the room. A person dropped on a chair sits in it (centred, seated ear height). */
   function drag(kind: ItemKind, id: string, position: Point) {
     // A free chair nearby wins over the grid: the person sits in it.
-    const seat = kind === 'listener' ? seatNear(position, seats) : null
+    // Only a free chair: not one someone else is already sitting in.
+    const others = listeners.filter((l) => l.id !== id)
+    const seat = kind === 'listener' ? seatNear(position, seats, takenSeatIds(others, seats)) : null
     if (seat) updateListener(id, { x: seat.x, y: seat.y, z: SEAT_EAR_HEIGHT_M }, `move:${id}`)
     else move(kind, id, gridLock ? snapToGrid(position, gridStepM(room), room) : position)
   }
