@@ -522,6 +522,12 @@ select:focus-visible {
   stroke: var(--muted);
 }
 
+/* The backrest seen from above: a darker bar on the side away from the stage. */
+.seat-back {
+  fill: var(--muted);
+  opacity: 0.85;
+}
+
 .sight-lines line {
   stroke: var(--muted);
 }

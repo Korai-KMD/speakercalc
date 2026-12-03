@@ -334,19 +334,29 @@ export function RoomView({
                 strokeWidth={unit * (selected ? 0.12 : 0.05)}
                 strokeDasharray={`${unit * 0.3} ${unit * 0.2}`}
               />
+              {/* Each chair from above: the seat (coloured by level) and a backrest bar along
+                  its back edge, the side away from the stage, so you can see which way it faces. */}
               {(seatLevels?.get(b.id) ?? []).map(({ seat, levelDb }) => (
-                <rect
-                  key={seat.id}
-                  className={levelDb === null ? 'seat-chair' : `seat-chair band-${bandIndex(levelDb)}`}
-                  x={seat.x - chairW / 2}
-                  y={toSvgY(seat.y + chairL / 2)}
-                  width={chairW}
-                  height={chairL}
-                  rx={chairW * 0.15}
-                  strokeWidth={unit * 0.03}
-                >
+                <g key={seat.id}>
                   <title>{`${b.label}, ${seat.label}: ${levelDb === null ? 'no level' : `${levelDb.toFixed(1)} dB`}`}</title>
-                </rect>
+                  <rect
+                    className={levelDb === null ? 'seat-chair' : `seat-chair band-${bandIndex(levelDb)}`}
+                    x={seat.x - chairW / 2}
+                    y={toSvgY(seat.y + chairL / 2)}
+                    width={chairW}
+                    height={chairL}
+                    rx={chairW * 0.15}
+                    strokeWidth={unit * 0.03}
+                  />
+                  <rect
+                    className="seat-back"
+                    x={seat.x - chairW / 2}
+                    y={toSvgY(seat.y + chairL / 2)}
+                    width={chairW}
+                    height={chairL * 0.22}
+                    rx={chairL * 0.08}
+                  />
+                </g>
               ))}
               <text
                 className="object-label"

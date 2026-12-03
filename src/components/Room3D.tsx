@@ -837,30 +837,60 @@ export default function Room3D({
       if (linked) group.add(line([v(linked), v(sp)], colours.delay, 0.8, 0.3 * k))
     }
 
-    // Seats: one small chair per seat, coloured by the level there (grey with no level).
+    // Seats: an event chair per seat, facing the stage: a seat cushion and a backrest (on the
+    // side away from the stage) coloured by the level there (grey with no level), on four
+    // thin metal legs. Each part is one shape repeated for every chair, so even a big
+    // block draws quickly.
     const chairGeometry = new THREE.BoxGeometry(1, 1, 1)
+    const legGeometry = new THREE.CylinderGeometry(1, 1, 1, 8)
+    const legMaterial = new THREE.MeshStandardMaterial({ color: '#2a2c30', roughness: 0.5, metalness: 0.6 })
     for (const b of seatBlocks) {
       const levels = seatLevels.get(b.id) ?? []
       if (levels.length === 0) continue
       const chairW = b.seatSpacingM * 0.8
       const chairL = Math.min(b.rowSpacingM * 0.6, chairW)
-      const seatHeightM = 0.45
-      const chairs = new THREE.InstancedMesh(
-        chairGeometry.clone(),
-        new THREE.MeshStandardMaterial({ color: 0xffffff }),
-        levels.length,
-      )
+      const seatTopM = 0.45
+      const cushionM = 0.06
+      const backH = 0.42
+      const backT = 0.05
+      const legR = 0.012
+      const legH = seatTopM - cushionM
+      const n = levels.length
+      const tinted = () => new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 })
+      const cushions = new THREE.InstancedMesh(chairGeometry.clone(), tinted(), n)
+      const backs = new THREE.InstancedMesh(chairGeometry.clone(), tinted(), n)
+      const legs = new THREE.InstancedMesh(legGeometry.clone(), legMaterial.clone(), n * 4)
       const place = new THREE.Matrix4()
       const tint = new THREE.Color()
       levels.forEach(({ seat, levelDb }, i) => {
-        const at = v({ x: seat.x, y: seat.y, z: seatHeightM / 2 })
-        place.makeScale(chairW, seatHeightM, chairL).setPosition(at)
-        chairs.setMatrixAt(i, place)
-        chairs.setColorAt(i, tint.set(levelDb === null ? colours.grid : colours.bands[bandIndex(levelDb)]))
+        tint.set(levelDb === null ? colours.grid : colours.bands[bandIndex(levelDb)])
+        // Cushion: the top at seat height.
+        place.makeScale(chairW, cushionM, chairL).setPosition(v({ x: seat.x, y: seat.y, z: seatTopM - cushionM / 2 }))
+        cushions.setMatrixAt(i, place)
+        cushions.setColorAt(i, tint)
+        // Backrest: along the back edge (further from the stage, so larger y), above the seat.
+        const backY = seat.y + chairL / 2 - backT / 2
+        place.makeScale(chairW, backH, backT).setPosition(v({ x: seat.x, y: backY, z: seatTopM + backH / 2 }))
+        backs.setMatrixAt(i, place)
+        backs.setColorAt(i, tint)
+        // Legs: one near each corner, from the floor up to the cushion.
+        const inX = chairW / 2 - legR * 3
+        const inY = chairL / 2 - legR * 3
+        ;[
+          [-inX, -inY],
+          [inX, -inY],
+          [-inX, inY],
+          [inX, inY],
+        ].forEach(([dx, dy], j) => {
+          place.makeScale(legR, legH, legR).setPosition(v({ x: seat.x + dx, y: seat.y + dy, z: legH / 2 }))
+          legs.setMatrixAt(i * 4 + j, place)
+        })
       })
-      chairs.userData.selection = { kind: 'seats', id: b.id } satisfies Selection
-      picks.push(chairs)
-      group.add(chairs)
+      for (const part of [cushions, backs, legs]) {
+        part.userData.selection = { kind: 'seats', id: b.id } satisfies Selection
+        picks.push(part)
+        group.add(part)
+      }
       const front = Math.min(...levels.map((l) => l.seat.y))
       group.add(
         label(
@@ -871,6 +901,8 @@ export default function Room3D({
       )
     }
     chairGeometry.dispose()
+    legGeometry.dispose()
+    legMaterial.dispose()
 
     // People: a simple figure (body and head) with ears at their height; the selected one has
     // a label with the level they hear. Lines to the speakers for the active one.
