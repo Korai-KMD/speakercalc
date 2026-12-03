@@ -107,16 +107,21 @@ export function keepSeatsInside(block: SeatBlock, room: Room): SeatBlock {
   return { ...block, x, y, rows, seatsPerRow }
 }
 
-/** A new block of 5 rows of 10 seats in the middle of the room, called "Seats 1", "Seats 2", ... */
-export function createSeatBlock(blocks: readonly SeatBlock[], room: Room, id: string): SeatBlock {
+/** The next free block name: "Seats 1", "Seats 2", ... (one more than the highest in use). */
+export function nextSeatBlockLabel(blocks: readonly SeatBlock[]): string {
   const highest = blocks.reduce((max, b) => {
     const n = /^Seats (\d+)$/.exec(b.label)
     return n ? Math.max(max, Number(n[1])) : max
   }, 0)
+  return `Seats ${highest + 1}`
+}
+
+/** A new block of 5 rows of 10 seats in the middle of the room, called "Seats 1", "Seats 2", ... */
+export function createSeatBlock(blocks: readonly SeatBlock[], room: Room, id: string): SeatBlock {
   return keepSeatsInside(
     {
       id,
-      label: `Seats ${highest + 1}`,
+      label: nextSeatBlockLabel(blocks),
       x: room.widthM / 2,
       y: room.lengthM / 2,
       rows: 5,

@@ -49,6 +49,7 @@ import {
   levelsAtListener,
   type Listener,
 } from './model/listeners'
+import { copyListener, copyObject, copySeatBlock, copySpeaker, type Copied } from './model/copy'
 import { createObject, keepObjectInside, type RoomObject } from './model/objects'
 import {
   createSeatBlock,
@@ -171,6 +172,8 @@ function App() {
   const [hidePeopleNumbers, setHidePeopleNumbers] = useState(false)
   // A short message after "Sit everyone down" or "Fill seats with people".
   const [notice, setNotice] = useState<string | null>(null)
+  // What Cmd/Ctrl+C copied, for Cmd/Ctrl+V to paste (kept inside the app only).
+  const [clipboard, setClipboard] = useState<Copied | null>(null)
   const [wavesPlaying, setWavesPlaying] = useState(false)
   const [slowdown, setSlowdown] = useState(100)
   const [wavesUseDelays, setWavesUseDelays] = useState(true)
@@ -285,6 +288,61 @@ function App() {
     const obj = createObject(objects, room, crypto.randomUUID())
     setObjects(null, (list) => [...list, obj])
     select({ kind: 'object', id: obj.id })
+  }
+
+  /** Cmd/Ctrl+C: remember the selected item. Returns false if nothing is selected. */
+  function copySelected(): boolean {
+    if (!selection) return false
+    const { kind, id } = selection
+    let copied: Copied | null = null
+    if (kind === 'speaker') {
+      const item = speakers.find((s) => s.id === id)
+      if (item) copied = { kind, item }
+    } else if (kind === 'listener') {
+      const item = listeners.find((l) => l.id === id)
+      if (item) copied = { kind, item }
+    } else if (kind === 'object') {
+      const item = objects.find((o) => o.id === id)
+      if (item) copied = { kind, item }
+    } else {
+      const item = seats.find((b) => b.id === id)
+      if (item) copied = { kind, item }
+    }
+    if (!copied) return false
+    setClipboard(copied)
+    setNotice(`Copied ${copied.item.label || copied.kind}.`)
+    return true
+  }
+
+  /**
+   * Cmd/Ctrl+V: add a copy of what was copied, a little to the right of and above it, and
+   * select it. The copy becomes the next thing to paste, so pasting again makes a row.
+   * One undo step.
+   */
+  function paste() {
+    if (!clipboard) return
+    const id = crypto.randomUUID()
+    let pasted: Copied
+    if (clipboard.kind === 'speaker') {
+      const item = copySpeaker(clipboard.item, speakers, room, id)
+      setSpeakers(null, (list) => [...list, item])
+      pasted = { kind: 'speaker', item }
+    } else if (clipboard.kind === 'listener') {
+      const item = copyListener(clipboard.item, listeners, room, id)
+      setListeners(null, (list) => [...list, item])
+      pasted = { kind: 'listener', item }
+    } else if (clipboard.kind === 'object') {
+      const item = copyObject(clipboard.item, room, id)
+      setObjects(null, (list) => [...list, item])
+      pasted = { kind: 'object', item }
+    } else {
+      const item = copySeatBlock(clipboard.item, seats, room, id)
+      setSeats(null, (list) => [...list, item])
+      pasted = { kind: 'seats', item }
+    }
+    setClipboard(pasted)
+    select({ kind: pasted.kind, id })
+    setNotice(`Pasted ${pasted.item.label || pasted.kind}.`)
   }
 
   function addSeats() {
@@ -461,6 +519,16 @@ function App() {
       if (mod && key === 'y') {
         e.preventDefault()
         setHistory(redo)
+        return
+      }
+      // Copy and paste room items. If text on the page is highlighted, the browser copies that instead.
+      if (mod && key === 'c' && !window.getSelection()?.toString()) {
+        if (copySelected()) e.preventDefault()
+        return
+      }
+      if (mod && key === 'v' && clipboard) {
+        e.preventDefault()
+        paste()
         return
       }
       if (key === 'q' && !mod) {

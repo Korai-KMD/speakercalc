@@ -55,7 +55,12 @@ can check every answer.
   then, ones that would overlap are hidden (selected person first, then the
   active one). The selected person's label and pointing at a person always
   show the level. Pressing Q hides or shows the numbers above people's
-  heads (flat and 3D views; the selected person's label stays). The printed sheet is never zoomed and shows the numbers.
+  heads (flat and 3D views; the selected person's label stays). The printed
+  sheet is never zoomed and shows the numbers.
+- Copy and paste: Cmd/Ctrl+C copies the selected speaker, person, object or
+  seat block; Cmd/Ctrl+V adds a copy 0.5 m right and up (inside the walls),
+  with the next free name ("Bar copy" for objects), and selects it. One undo
+  step. Kept inside the app only. Helpers in `src/model/copy.ts`.
 - Heights: z is metres above the floor (z = 0 is the floor), up to the
   room's ceiling height. The room drawing stays a top-down view.
 - Origin (0, 0) is the room's bottom-left corner seen from above. x runs right
