@@ -174,6 +174,8 @@ function App() {
   const [notice, setNotice] = useState<string | null>(null)
   // What Cmd/Ctrl+C copied, for Cmd/Ctrl+V to paste (kept inside the app only).
   const [clipboard, setClipboard] = useState<Copied | null>(null)
+  // The last item clicked (or added); Cmd/Ctrl+C copies it even after clicking the empty floor.
+  const [lastPicked, setLastPicked] = useState<Selection | null>(null)
   const [wavesPlaying, setWavesPlaying] = useState(false)
   const [slowdown, setSlowdown] = useState(100)
   const [wavesUseDelays, setWavesUseDelays] = useState(true)
@@ -250,7 +252,21 @@ function App() {
 
   function select(next: Selection | null) {
     setSelection(next)
+    if (next) setLastPicked(next)
     if (next?.kind === 'listener') setActiveListenerId(next.id)
+  }
+
+  /**
+   * Clicking an item in the room (flat or 3D). It takes the keyboard away from any text box
+   * and clears highlighted page text, so the next key press (Cmd/Ctrl+C, Delete, arrows)
+   * acts on the item just clicked.
+   */
+  function clickItem(next: Selection | null) {
+    if (next) {
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+      window.getSelection()?.removeAllRanges()
+    }
+    select(next)
   }
 
   function resizeRoom(changes: Partial<Room>) {
@@ -290,10 +306,11 @@ function App() {
     select({ kind: 'object', id: obj.id })
   }
 
-  /** Cmd/Ctrl+C: remember the selected item. Returns false if nothing is selected. */
+  /** Cmd/Ctrl+C: remember the last item clicked. Returns false if there is none (or it was deleted). */
   function copySelected(): boolean {
-    if (!selection) return false
-    const { kind, id } = selection
+    const target = selection ?? lastPicked
+    if (!target) return false
+    const { kind, id } = target
     let copied: Copied | null = null
     if (kind === 'speaker') {
       const item = speakers.find((s) => s.id === id)
@@ -835,7 +852,7 @@ function App() {
                     selection={selection}
                     activeListenerId={activeListenerId}
                     hidePeopleNumbers={hidePeopleNumbers}
-                    onSelect={select}
+                    onSelect={clickItem}
                     waves={waves}
                   />
                   {showLevelMap && (
@@ -860,7 +877,7 @@ function App() {
                   hidePeopleNumbers={hidePeopleNumbers}
                   overlay={waves ? <WavesLayer {...waves} /> : null}
                   onAutoAlign={autoAlign}
-                  onSelect={select}
+                  onSelect={clickItem}
                   onMove={drag}
                 />
               )}

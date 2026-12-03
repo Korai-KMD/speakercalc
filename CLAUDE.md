@@ -57,8 +57,9 @@ can check every answer.
   show the level. Pressing Q hides or shows the numbers above people's
   heads (flat and 3D views; the selected person's label stays). The printed
   sheet is never zoomed and shows the numbers.
-- Copy and paste: Cmd/Ctrl+C copies the selected speaker, person, object or
-  seat block; Cmd/Ctrl+V adds a copy 0.5 m right and up (inside the walls),
+- Copy and paste: Cmd/Ctrl+C copies the last speaker, person, object or
+  seat block clicked (clicking an item in the room takes the keyboard from
+  any text box); Cmd/Ctrl+V adds a copy 0.5 m right and up (inside the walls),
   with the next free name ("Bar copy" for objects), and selects it. One undo
   step. Kept inside the app only. Helpers in `src/model/copy.ts`.
 - Heights: z is metres above the floor (z = 0 is the floor), up to the
